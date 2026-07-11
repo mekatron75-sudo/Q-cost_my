@@ -1,0 +1,276 @@
+/*
+ * styles/globals.css
+ * 역할: 전역 스타일 — CSS 변수 테마 3종(디자인규칙.md 표 그대로) + 레이아웃 7규칙 + 엑셀형 테이블
+ * 연결: app/layout.tsx에서 import. lib/theme.ts THEME_COLORS와 값 동일 유지
+ * ✅할것: 색은 반드시 CSS 변수로만 사용(테마 전환 전제)
+ * ⛔말것: 컴포넌트에 HEX 직접 사용 금지, body 스크롤 금지(내부 스크롤만)
+ * 최근변경: 2026-07-11 최초 작성
+ */
+@import "tailwindcss";
+
+/* ── 테마 3종 (① 삼성페이 블루=기본) ─────────────────────── */
+:root {
+  --bg: #0b0e14;
+  --card: #161b26;
+  --line: #232a38;
+  --text: #e6eaf2;
+  --dim: #8a93a6;
+  --blue: #1e6fff;
+  --green: #2dd4a7;
+  --red: #ff5a5f;
+}
+html[data-theme="emerald"] {
+  --bg: #07120e;
+  --card: #0f1d18;
+  --line: #1e332b;
+  --text: #e4f2ec;
+  --dim: #7fa396;
+  --blue: #10b981;
+  --green: #ffb454;
+  --red: #f87171;
+}
+html[data-theme="light"] {
+  --bg: #f3f5f9;
+  --card: #ffffff;
+  --line: #dce1ea;
+  --text: #1b2430;
+  --dim: #66707f;
+  --blue: #1e6fff;
+  --green: #0fa97f;
+  --red: #e5484d;
+}
+
+/* ── 레이아웃 7규칙: ① 화면 꽉 차게 + body 내부 스크롤만 ── */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  font-size: 13px; /* ⑦ 정보 밀도 */
+}
+
+/* 프레임: ③ 상단 52px / ② 사이드바 220px 고정 */
+.app-frame {
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  grid-template-columns: 220px 1fr;
+  grid-template-areas:
+    "topbar topbar"
+    "sidebar main";
+  height: 100vh;
+}
+.app-topbar {
+  grid-area: topbar;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.app-sidebar {
+  grid-area: sidebar;
+  border-right: 1px solid var(--line);
+  background: var(--card);
+  overflow-y: auto;
+}
+.app-main {
+  grid-area: main;
+  overflow-y: auto; /* 콘텐츠 내부 스크롤 */
+  padding: 14px 16px;
+}
+
+/* ── 카드 (radius 14, 테두리 1px, 그림자) ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+html[data-theme="light"] .card {
+  box-shadow: 0 2px 10px rgba(27, 36, 48, 0.08);
+}
+.card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 10px 14px 0;
+}
+
+/* ── 버튼 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--dim);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.btn-primary:hover {
+  filter: brightness(1.1);
+  border-color: var(--blue);
+}
+.btn-export {
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: var(--green);
+}
+.btn-danger {
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+  color: var(--red);
+}
+
+/* ── 배지 (pill) ── */
+.badge {
+  border-radius: 20px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge-active {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+}
+.badge-wait {
+  background: color-mix(in srgb, var(--dim) 18%, transparent);
+  color: var(--dim);
+}
+
+/* ── ⑤⑥ 엑셀형 컴팩트 테이블: sticky 헤더·격자선·패딩 3×8 ── */
+.tbl-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tbl {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 12px;
+}
+.tbl th,
+.tbl td {
+  padding: 3px 8px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  text-align: left;
+}
+.tbl th:last-child,
+.tbl td:last-child {
+  border-right: none;
+}
+.tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--card);
+  font-weight: 600;
+  color: var(--dim);
+  user-select: none;
+}
+.tbl tbody tr:hover td {
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+.tbl .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── KPI 숫자 ── */
+.kpi-value {
+  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+/* ── Import 드롭존(점선) ── */
+.dropzone {
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: var(--dim);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone:hover,
+.dropzone.drag-over {
+  border-color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
+  color: var(--text);
+}
+
+/* ── 폼 요소 ── */
+.select,
+.input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+.select:focus,
+.input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+/* ── 스켈레톤(로딩 placeholder) ── */
+.skeleton {
+  background: color-mix(in srgb, var(--dim) 14%, transparent);
+  border-radius: 6px;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── 반응형: 768~1279 차트 1열·KPI 2열 / <768 사이드바 접힘 ── */
+@media (max-width: 1279px) {
+  .grid-kpi {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .grid-charts {
+    grid-template-columns: 1fr !important;
+  }
+}
+@media (max-width: 767px) {
+  .app-frame {
+    grid-template-columns: 0 1fr;
+  }
+  .app-sidebar {
+    display: none;
+  }
+  .grid-kpi {
+    grid-template-columns: 1fr !important;
+  }
+}
