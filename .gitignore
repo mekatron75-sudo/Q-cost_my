@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+build/
+
+# env
+.env
+.env*.local
+
+# misc
+*.log
+.DS_Store
+*.tsbuildinfo
+
+# prisma
+prisma/*.db
+
+# temp
+.claude/settings.local.json

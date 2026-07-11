@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<!--
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+파일: 기획화면.html  (1단계 기획 산출물 — 트랙 B 실전 앱의 설계도)
+역할: 성과지표 관리 앱(KPI Board)의 최종 화면 모습을 눈으로 확정하는 기획 화면.
+      이 HTML을 Claude Code에 먹여 Next.js 실전 앱으로 발전시킨다.
+연결: PRD_제품기획서.md(무엇을·왜) → 이 파일(어떻게 보이나) → DB구성.md(3단계)
+✅ 할 것: 레이아웃 7규칙·삼성페이 다크 테마 유지, 실제 집계값 사용
+⛔ 말 것: 이 파일의 내장 데이터는 "기획 확인용 스냅샷"이다.
+          실전 앱에서는 반드시 DB→API 조회로 대체한다 (목업 금지 원칙).
+최근변경: 2026-07-11 v3 — 차트 3종 추가(채널별 영업이익 누적막대, 영업담당자 TOP10
+          가로막대, 할인율vs영업이익률 버블) + 색상 테마 3종 전환(삼성페이 블루/
+          에메랄드 나이트/클래식 라이트). v2: 부문별 사이드바+배지, Import 존 테이블 위 배치
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+-->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI Board — 성과지표 관리 (기획화면)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --bg:#0B0E14; --card:#161B26; --line:#232A38;
+  --text:#E6EAF2; --dim:#8A93A6;
+  --blue:#1E6FFF; --green:#2DD4A7; --red:#FF5A5F;
+  --radius:14px;
+}
+html[data-theme="emerald"]{--bg:#07120E;--card:#0F1D18;--line:#1E332B;--text:#E4F2EC;--dim:#7FA396;--blue:#10B981;--green:#FFB454;--red:#F87171}
+html[data-theme="light"]{--bg:#F3F5F9;--card:#FFFFFF;--line:#DCE1EA;--text:#1B2430;--dim:#66707F;--blue:#1E6FFF;--green:#0FA97F;--red:#E5484D}
+html[data-theme="light"] th{background:#EAEEF5}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:Pretendard,system-ui,sans-serif;font-size:13px;overflow:hidden}
+
+/* ── 레이아웃 골격: 화면 꽉 차게 (규칙1) ── */
+.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:52px 1fr;height:100vh}
+
+/* ── 상단 메뉴바 (규칙3) ── */
+.topbar{grid-column:1/3;display:flex;align-items:center;gap:20px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{font-size:16px;font-weight:700}.logo b{color:var(--blue)}
+.toptabs{display:flex;gap:4px}
+.toptabs a{padding:6px 14px;border-radius:8px;color:var(--dim);text-decoration:none;font-weight:500}
+.toptabs a.on{background:rgba(30,111,255,.15);color:var(--blue)}
+.topbar .co{margin-left:auto;color:var(--dim);font-size:12px}
+
+/* ── 좌측 사이드바 고정 (규칙2) ── */
+.side{background:var(--card);border-right:1px solid var(--line);padding:14px 10px;overflow-y:auto}
+.side h5{color:var(--dim);font-size:11px;font-weight:600;letter-spacing:.06em;margin:14px 8px 6px}
+.side a{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:var(--text);text-decoration:none;margin-bottom:2px}
+.side a.on{background:var(--blue);color:#fff;font-weight:600}
+.side a:not(.on):hover{background:rgba(255,255,255,.05)}
+.badge{margin-left:auto;font-size:10.5px;padding:1px 7px;border-radius:20px;background:rgba(138,147,166,.15);color:var(--dim);font-weight:600}
+.badge.on{background:rgba(45,212,167,.18);color:var(--green)}
+.side a.on .badge.on{background:rgba(255,255,255,.22);color:#fff}
+
+/* ── 엑셀 Import 존 (테이블 위 배치) ── */
+.importzone{display:flex;align-items:center;gap:14px;border:1.5px dashed rgba(30,111,255,.5);border-radius:10px;padding:12px 16px;background:rgba(30,111,255,.06);margin-bottom:10px}
+.importzone .ic{font-size:26px}
+.importzone .tx b{display:block;font-size:13.5px;margin-bottom:2px}
+.importzone .tx span{color:var(--dim);font-size:11.5px}
+.importzone .btns{margin-left:auto;display:flex;gap:8px}
+.step{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:11.5px}
+.step b{display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--blue);color:#fff;font-size:10px;align-items:center;justify-content:center}
+
+/* ── 메인 ── */
+.main{display:flex;flex-direction:column;overflow:hidden}
+
+/* ── 액션바: 저장/Import/Export 항상 상단 (규칙4) ── */
+.actionbar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.actionbar h2{font-size:15px;font-weight:600;margin-right:10px}
+.btn{padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.green{background:rgba(45,212,167,.12);border-color:rgba(45,212,167,.4);color:var(--green)}
+.filters{margin-left:auto;display:flex;gap:8px}
+select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-family:inherit;font-size:12.5px}
+
+.content{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+
+/* ── KPI 카드 ── */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.kpi .l{color:var(--dim);font-size:12px;margin-bottom:6px}
+.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.kpi .d{font-size:12px;margin-top:4px}
+.up{color:var(--green)}.down{color:var(--red)}
+
+/* ── 차트 그리드 ── */
+.charts{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.charts2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.card h4{font-size:14.5px;font-weight:600;margin-bottom:10px}
+.card .cv{position:relative;height:230px}
+
+/* ── 엑셀형 컴팩트 테이블 + sticky 헤더 (규칙5·6·7) ── */
+.tablewrap{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+th,td{border:1px solid var(--line);padding:3px 8px;text-align:left}
+th{position:sticky;top:0;background:#1B2230;color:var(--dim);font-weight:600;z-index:1}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:rgba(30,111,255,.07)}
+.tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;background:rgba(30,111,255,.15);color:var(--blue)}
+.note{color:var(--dim);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 상단 메뉴바 -->
+  <header class="topbar">
+    <div class="logo">KPI <b>Board</b></div>
+    <nav class="toptabs">
+      <a class="on" href="#">성과 대시보드</a><a href="#">리포트</a><a href="#">도움말</a>
+    </nav>
+    <div class="co">회사: (주)데모전자 · 설치형 1.0</div>
+  </header>
+
+  <!-- 좌측 사이드바: 부문별 성과지표 -->
+  <aside class="side">
+    <h5>전사 현황</h5>
+    <a href="#">🏠 종합 대시보드</a>
+    <h5>부문별 성과지표</h5>
+    <a class="on" href="#">💰 영업·매출 <span class="badge on">1,033</span></a>
+    <a href="#">🔬 개발 <span class="badge">대기</span></a>
+    <a href="#">🏭 생산 <span class="badge">대기</span></a>
+    <a href="#">✅ 품질 <span class="badge">대기</span></a>
+    <a href="#">🛒 구매 <span class="badge">대기</span></a>
+    <a href="#">📦 자재 <span class="badge">대기</span></a>
+    <a href="#">🔧 설비 <span class="badge">대기</span></a>
+    <h5>데이터</h5>
+    <a href="#">📋 데이터 관리</a>
+    <a href="#">⬇️ 엑셀 Export</a>
+    <h5>시스템</h5>
+    <a href="#">⚙️ 설정 (부문·지표 정의)</a>
+  </aside>
+
+  <!-- 메인 -->
+  <main class="main">
+    <!-- 액션바 -->
+    <div class="actionbar">
+      <h2>영업·매출 성과 대시보드</h2>
+      <button class="btn primary">💾 저장</button>
+      <button class="btn">⬆️ Import</button>
+      <button class="btn green">⬇️ Export</button>
+      <div class="filters">
+        <select id="fTheme"><option value="blue">테마: 삼성페이 블루</option><option value="emerald">테마: 에메랄드 나이트</option><option value="light">테마: 클래식 라이트</option></select>
+        <select id="fYear"><option value="all">연도: 전체</option><option value="2021">2021</option><option value="2022">2022</option></select>
+        <select><option>지역: 전체</option><option>아시아</option><option>유럽</option><option>북미</option><option>중동</option><option>중남미</option><option>오세아니아</option></select>
+        <select><option>제품분류: 전체</option><option>스마트폰</option><option>노트북</option><option>태블릿</option><option>웨어러블</option><option>액세서리</option></select>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- KPI 카드 -->
+      <section class="kpis">
+        <div class="kpi"><div class="l">총매출 (USD)</div><div class="v" id="kRev">—</div><div class="d up" id="kRevD"></div></div>
+        <div class="kpi"><div class="l">총영업이익 (USD)</div><div class="v" id="kOp">—</div><div class="d up" id="kOpD"></div></div>
+        <div class="kpi"><div class="l">영업이익률</div><div class="v" id="kMargin">—</div><div class="d note">영업이익 ÷ 매출</div></div>
+        <div class="kpi"><div class="l">거래 건수</div><div class="v" id="kCnt">—</div><div class="d note">주문ID 기준</div></div>
+      </section>
+
+      <!-- 월별 추이 + 지역 도넛 -->
+      <section class="charts">
+        <div class="card"><h4>월별 매출 · 영업이익 추이</h4><div class="cv"><canvas id="cMonthly"></canvas></div></div>
+        <div class="card"><h4>지역별 매출 비중</h4><div class="cv"><canvas id="cRegion"></canvas></div></div>
+      </section>
+
+      <!-- 제품분류 + TOP 제품 -->
+      <section class="charts2">
+        <div class="card"><h4>제품분류별 매출</h4><div class="cv"><canvas id="cCategory"></canvas></div></div>
+        <div class="card"><h4>매출 TOP 8 제품</h4><div class="cv"><canvas id="cTop"></canvas></div></div>
+      </section>
+
+      <!-- 채널별 영업이익 + 영업담당자 TOP 10 (막대) -->
+      <section class="charts2">
+        <div class="card"><h4>채널별 영업이익 <span class="note">채널 × 고객유형 누적</span></h4><div class="cv"><canvas id="cChannel"></canvas></div></div>
+        <div class="card"><h4>영업담당자 성과 TOP 10 <span class="note">매출·영업이익</span></h4><div class="cv" style="height:270px"><canvas id="cReps"></canvas></div></div>
+      </section>
+
+      <!-- 할인율 vs 영업이익률 (버블) -->
+      <section class="card">
+        <h4>할인율 vs 영업이익률 <span class="note">— 할인이 수익성을 깎나? (X=평균 할인율, Y=영업이익률, 크기=매출 · 담당자별)</span></h4>
+        <div class="cv" style="height:280px"><canvas id="cBubble"></canvas></div>
+      </section>
+
+      <!-- 데이터 미리보기 (엑셀형 컴팩트 테이블) — Import 존은 테이블 바로 위 -->
+      <section class="card">
+        <h4>영업·매출 원본 데이터 <span class="tag">DB 조회</span> <span class="note">— 커스텀 컬럼(예: 담당부서)은 extraFields(JSONB)에서 함께 표시</span></h4>
+
+        <!-- ⬆️ 엑셀 Import 존 (테이블 위쪽 고정 배치) -->
+        <div class="importzone">
+          <div class="ic">⬆️</div>
+          <div class="tx">
+            <b>엑셀 Import — 파일을 여기에 끌어다 놓거나 선택하세요 (.xlsx)</b>
+            <span class="step"><b>1</b> 파일 선택</span> &nbsp;→&nbsp;
+            <span class="step"><b>2</b> 컬럼 매핑 (귀사 컬럼 ↔ 표준 필드)</span> &nbsp;→&nbsp;
+            <span class="step"><b>3</b> DB 저장 (주문ID 중복 시 덮어쓰기)</span>
+          </div>
+          <div class="btns">
+            <button class="btn primary">파일 선택</button>
+            <button class="btn">매핑 프로필</button>
+          </div>
+        </div>
+
+        <div class="tablewrap">
+          <table>
+            <thead><tr>
+              <th>주문ID</th><th>주문일자</th><th>지역</th><th>국가</th><th>제품분류</th><th>제품명</th><th>판매채널</th><th>고객유형</th><th>영업담당자</th><th>판매수량</th><th>단가(USD)</th><th>할인율</th><th>매출액(USD)</th><th>매출원가(USD)</th><th>영업이익(USD)</th><th style="color:var(--green)">담당부서 ✱</th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <p class="note" style="margin-top:6px">✱ 표준 15컬럼 외 고객 고유 컬럼 예시. 실전 앱에서는 이 테이블 전체가 PostgreSQL 조회 결과다 (기획화면에서는 스냅샷 표시).</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ⚠️ 기획 확인용 스냅샷 (SS_Y2021/2022 실측 집계, all=합산 선계산). 실전 앱에서는 /api/dashboard 로 대체 */
+const AGG = {"2021":{"count":499,"rev":1823214,"op":447239,"monthly":[[81794,24287],[202176,55462],[266030,79167],[174178,46754],[91274,24246],[160630,30278],[99591,23243],[98959,25961],[206405,56091],[117785,29584],[214858,31651],[109534,20515]],"region":{"유럽":589185,"아시아":456705,"북미":401111,"중남미":164089,"중동":149992,"오세아니아":62132},"category":{"스마트폰":1224492,"노트북":225318,"태블릿":194482,"웨어러블":112170,"액세서리":66752},"top":[["Galaxy S21",346474],["Galaxy Z Fold3",215547],["Galaxy S21 Ultra",192462],["Galaxy S21+",190492],["Galaxy Book Pro",174753],["Galaxy A52",168115],["Galaxy Z Flip3",111401],["Galaxy Tab S7+",98935]],"channel":{"오프라인 매장":{"기업":101997,"개인":22998,"공공기관":45750},"파트너 대리점":{"개인":18804,"기업":94485,"공공기관":65891},"온라인몰":{"개인":20731,"공공기관":36522,"기업":40063}},"reps":[["Louis Martin",184154,45936],["Sophie Roy",147608,29025],["Anna Fischer",132605,35639],["Lucas Silva",120331,28709],["Omar Hassan",118832,20221],["Priya Nair",110184,26891],["Rohan Gupta",106776,28317],["Olivia Brooks",101787,19553],["Arjun Mehta",100444,26625],["James Carter",84131,21605]],"bubble":[["Louis Martin",16.1,24.9,184154],["Sophie Roy",13.2,19.7,147608],["Anna Fischer",12.6,26.9,132605],["Lucas Silva",14.7,23.9,120331],["Omar Hassan",14.7,17.0,118832],["Priya Nair",15.9,24.4,110184],["Rohan Gupta",14.8,26.5,106776],["Olivia Brooks",15.5,19.2,101787],["Arjun Mehta",16.4,26.5,100444],["James Carter",13.1,25.7,84131],["Oliver Smith",13.6,30.2,75880],["Emily Clarke",13.2,28.3,70518],["Camille Dubois",13.5,30.2,68290],["박지훈",15.6,25.4,63135],["Lukas Weber",13.6,23.4,57737],["Jack Wilson",12.3,24.6,45470],["Mariana Costa",15.8,18.4,43758],["김도윤",15.0,23.2,43297],["Ethan Tremblay",12.1,28.4,41884],["이서연",15.0,27.7,32869],["Layla Khalid",14.7,30.5,31160],["Daniel Reed",12.9,27.2,25701],["Chloe Taylor",14.1,29.1,16662]]},"2022":{"count":534,"rev":2445269,"op":589962,"monthly":[[248343,49305],[219904,68677],[193007,48631],[195495,38042],[236664,60109],[216536,53074],[150605,29187],[344934,86385],[206261,44819],[99018,29371],[220391,55843],[114110,26518]],"region":{"아시아":868933,"북미":612358,"유럽":556645,"중동":162462,"중남미":132393,"오세아니아":112478},"category":{"스마트폰":1455511,"노트북":468644,"태블릿":234464,"웨어러블":181681,"액세서리":104969},"top":[["Galaxy Z Flip4",407652],["Galaxy S22",262488],["Galaxy S22+",262254],["Galaxy Book2 Pro 360",254888],["Galaxy Book2 Pro",213756],["Galaxy A53",210380],["Galaxy Z Fold4",162182],["Galaxy S22 Ultra",150555]],"channel":{"오프라인 매장":{"개인":29113,"기업":155863,"공공기관":85491},"온라인몰":{"공공기관":26089,"개인":26139,"기업":94743},"파트너 대리점":{"기업":95485,"개인":19096,"공공기관":57944}},"reps":[["Priya Nair",224834,51398],["Rohan Gupta",202312,58631],["Olivia Brooks",193165,47452],["김도윤",178652,39952],["James Carter",171715,35234],["Daniel Reed",151805,33409],["Anna Fischer",123918,27781],["Emily Clarke",119556,38612],["박지훈",112437,23839],["Omar Hassan",110766,23503]],"bubble":[["Priya Nair",14.3,22.9,224834],["Rohan Gupta",14.5,29.0,202312],["Olivia Brooks",14.6,24.6,193165],["김도윤",14.9,22.4,178652],["James Carter",12.2,20.5,171715],["Daniel Reed",14.8,22.0,151805],["Anna Fischer",14.9,22.4,123918],["Emily Clarke",13.8,32.3,119556],["박지훈",16.8,21.2,112437],["Omar Hassan",16.7,21.2,110766],["Oliver Smith",12.7,29.1,105821],["Arjun Mehta",16.1,25.7,103888],["Camille Dubois",14.3,16.2,103368],["Chloe Taylor",13.3,23.6,91463],["Lukas Weber",14.4,25.4,80901],["Lucas Silva",13.0,34.6,66688],["Mariana Costa",12.5,29.2,65706],["Layla Khalid",13.6,23.0,51695],["Ethan Tremblay",14.0,11.4,48635],["Sophie Roy",11.6,26.9,47038],["이서연",10.7,24.3,46810],["Louis Martin",13.7,29.3,23083],["Jack Wilson",14.2,15.3,21014]]},"all":{"count":1033,"rev":4268483,"op":1037201,"monthly":[[330137,73592],[422080,124139],[459037,127798],[369673,84796],[327939,84356],[377166,83352],[250197,52431],[443893,112346],[412666,100910],[216803,58955],[435250,87495],[223643,47032]],"region":{"아시아":1325637,"유럽":1145830,"북미":1013469,"중동":312453,"중남미":296483,"오세아니아":174610},"category":{"스마트폰":2680003,"노트북":693962,"태블릿":428946,"웨어러블":293851,"액세서리":171721},"top":[["Galaxy Z Flip4",407652],["Galaxy S21",346474],["Galaxy S22",262488],["Galaxy S22+",262254],["Galaxy Book2 Pro 360",254888],["Galaxy Z Fold3",215547],["Galaxy Book2 Pro",213756],["Galaxy A53",210380]],"channel":{"오프라인 매장":{"기업":257860,"개인":52111,"공공기관":131240},"파트너 대리점":{"개인":37900,"기업":189969,"공공기관":123835},"온라인몰":{"개인":46870,"공공기관":62610,"기업":134806}},"reps":[["Priya Nair",335018,78289],["Rohan Gupta",309088,86948],["Olivia Brooks",294952,67005],["Anna Fischer",256522,63419],["James Carter",255846,56839],["Omar Hassan",229598,43724],["김도윤",221949,50001],["Louis Martin",207237,52703],["Arjun Mehta",204331,53335],["Sophie Roy",194646,41684]],"bubble":[["Priya Nair",15.1,23.4,335018],["Rohan Gupta",14.6,28.1,309088],["Olivia Brooks",15.0,22.7,294952],["Anna Fischer",13.8,24.7,256522],["James Carter",12.6,22.2,255846],["Omar Hassan",16.0,19.0,229598],["김도윤",15.0,22.5,221949],["Louis Martin",15.0,25.4,207237],["Arjun Mehta",16.3,26.1,204331],["Sophie Roy",12.3,21.4,194646],["Emily Clarke",13.6,30.8,190073],["Lucas Silva",14.0,27.7,187019],["Oliver Smith",13.1,29.6,181701],["Daniel Reed",14.0,22.8,177506],["박지훈",16.2,22.7,175572],["Camille Dubois",13.9,21.8,171658],["Lukas Weber",14.0,24.6,138638],["Mariana Costa",14.0,24.9,109464],["Chloe Taylor",13.6,24.5,108126],["Ethan Tremblay",13.2,19.3,90519],["Layla Khalid",14.2,25.8,82855],["이서연",13.0,25.7,79679],["Jack Wilson",12.9,21.7,66484]]}};
+
+Chart.defaults.font.family='Pretendard,system-ui';
+const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
+/* 테마별 차트 팔레트 */
+const PAL={
+ blue:   {main:'#1E6FFF',sub:'#2DD4A7',seq:['#1E6FFF','#4A8BFF','#79A9FF','#A6C6FF','#2DD4A7','#5FE0BE']},
+ emerald:{main:'#10B981',sub:'#FFB454',seq:['#10B981','#34D399','#6EE7B7','#A7F3D0','#FFB454','#FFD08A']},
+ light:  {main:'#1E6FFF',sub:'#0FA97F',seq:['#1E6FFF','#4A8BFF','#79A9FF','#A6C6FF','#0FA97F','#59C9A5']}};
+let THEME='blue', ch={};
+const cssv=()=>{const c=getComputedStyle(document.documentElement);
+  return {dim:c.getPropertyValue('--dim').trim(),line:c.getPropertyValue('--line').trim(),card:c.getPropertyValue('--card').trim()};};
+const hex2rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;};
+
+function draw(sel){
+  const d=AGG[sel], p=PAL[THEME], v=cssv();
+  Chart.defaults.color=v.dim; Chart.defaults.borderColor=v.line;
+
+  kRev.textContent=fmt(d.rev); kOp.textContent=fmt(d.op);
+  kMargin.textContent=(d.op/d.rev*100).toFixed(1)+'%'; kCnt.textContent=d.count.toLocaleString()+'건';
+  const g21=AGG['2021'],g22=AGG['2022'];
+  kRevD.textContent="전년 대비 +"+((g22.rev/g21.rev-1)*100).toFixed(1)+"% ('22/'21)";
+  kOpD.textContent="전년 대비 +"+((g22.op/g21.op-1)*100).toFixed(1)+"% ('22/'21)";
+
+  for(const k in ch) ch[k].destroy();
+  const M=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+  ch.m=new Chart(cMonthly,{data:{labels:M,datasets:[
+    {type:'bar',label:'매출',data:d.monthly.map(x=>x[0]),backgroundColor:hex2rgba(p.main,.75),borderRadius:4},
+    {type:'line',label:'영업이익',data:d.monthly.map(x=>x[1]),borderColor:p.sub,backgroundColor:p.sub,tension:.35,pointRadius:3}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{ticks:{callback:x=>'$'+(x/1000)+'K'}}}}});
+
+  ch.r=new Chart(cRegion,{type:'doughnut',data:{labels:Object.keys(d.region),
+    datasets:[{data:Object.values(d.region),backgroundColor:p.seq,borderColor:v.card,borderWidth:2}]},
+    options:{maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right'}}}});
+
+  ch.c=new Chart(cCategory,{type:'bar',data:{labels:Object.keys(d.category),
+    datasets:[{data:Object.values(d.category),backgroundColor:hex2rgba(p.main,.75),borderRadius:5}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:x=>'$'+(x/1e6).toFixed(1)+'M'}}}}});
+
+  ch.t=new Chart(cTop,{type:'bar',data:{labels:d.top.map(x=>x[0]),
+    datasets:[{data:d.top.map(x=>x[1]),backgroundColor:hex2rgba(p.sub,.7),borderRadius:5}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{callback:x=>'$'+(x/1000)+'K'}}}}});
+
+  /* 채널별 영업이익 — 고객유형 누적 막대 */
+  const chans=Object.keys(d.channel), types=['개인','기업','공공기관'];
+  ch.ch=new Chart(cChannel,{type:'bar',data:{labels:chans,
+    datasets:types.map((t,i)=>({label:t,data:chans.map(c=>d.channel[c][t]||0),backgroundColor:p.seq[i*2%p.seq.length],borderRadius:3,stack:'s'}))},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},
+      scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:x=>'$'+(x/1000)+'K'}}}}});
+
+  /* 영업담당자 TOP 10 — 매출·영업이익 가로 막대 */
+  ch.rp=new Chart(cReps,{type:'bar',data:{labels:d.reps.map(x=>x[0]),datasets:[
+    {label:'매출',data:d.reps.map(x=>x[1]),backgroundColor:hex2rgba(p.main,.7),borderRadius:3},
+    {label:'영업이익',data:d.reps.map(x=>x[2]),backgroundColor:hex2rgba(p.sub,.85),borderRadius:3}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},
+      scales:{x:{ticks:{callback:x=>'$'+(x/1000)+'K'}}}}});
+
+  /* 할인율 vs 영업이익률 — 버블 (크기=매출) */
+  const maxRev=Math.max(...d.bubble.map(b=>b[3]));
+  ch.b=new Chart(cBubble,{type:'bubble',data:{datasets:[{label:'담당자',
+    data:d.bubble.map(b=>({x:b[1],y:b[2],r:5+13*Math.sqrt(b[3]/maxRev),name:b[0],rev:b[3]})),
+    backgroundColor:hex2rgba(p.main,.45),borderColor:p.main,borderWidth:1.5}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>`${c.raw.name} · 할인 ${c.raw.x}% · 이익률 ${c.raw.y}% · 매출 ${fmt(c.raw.rev)}`}}},
+      scales:{x:{title:{display:true,text:'평균 할인율 (%)'}},y:{title:{display:true,text:'영업이익률 (%)'}}}}});
+}
+
+/* 원본 미리보기 샘플 행 (실측 첫 행 기반 + 커스텀컬럼 예시) */
+const rows=[
+ ['ORD-00001','2021-01-01','유럽','영국','스마트폰','Galaxy S21 Ultra','오프라인 매장','기업','Emily Clarke',35,1199,'5.4%',39697,27442,12255,'해외영업1팀'],
+ ['ORD-00500','2022-01-01','아시아','한국','스마트폰','Galaxy S22+','오프라인 매장','개인','박지훈',1,999,'22.4%',775,629,146,'국내영업2팀'],
+ ['ORD-00501','2022-01-02','북미','미국','노트북','Galaxy Book2 Pro','온라인몰','기업','John Miller',12,1349,'8.0%',14893,10974,3919,'해외영업2팀'],
+ ['ORD-00502','2022-01-03','유럽','독일','태블릿','Galaxy Tab S8','대리점','개인','Anna Schmidt',4,699,'12.0%',2461,1852,609,'해외영업1팀'],
+ ['ORD-00503','2022-01-04','중동','UAE','웨어러블','Galaxy Watch5','온라인몰','기업','Omar Khalid',20,279,'6.5%',5217,3688,1529,'해외영업3팀']];
+tbody.innerHTML=rows.map(r=>'<tr>'+r.map(c=>`<td${typeof c==='number'?' class="num"':''}>${typeof c==='number'?c.toLocaleString():c}</td>`).join('')+'</tr>').join('');
+
+fYear.addEventListener('change',e=>draw(e.target.value));
+fTheme.addEventListener('change',e=>{THEME=e.target.value;
+  document.documentElement.setAttribute('data-theme',THEME==='blue'?'':THEME);
+  draw(fYear.value);});
+draw('all');
+</script>
+</body>
+</html>
