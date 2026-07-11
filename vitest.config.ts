@@ -13,6 +13,13 @@ export default defineConfig({
   test: {
     environment: "node",
     testTimeout: 30000,
+    // 통합 테스트는 kpi_board_test DB 공유 → 파일 간 직렬 실행
+    fileParallelism: false,
+    globalSetup: "./__tests__/global-setup.ts",
+    env: {
+      DATABASE_URL:
+        "postgresql://postgres:postgres@localhost:5432/kpi_board_test?schema=public",
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname) },
