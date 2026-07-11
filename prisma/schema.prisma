@@ -1,0 +1,105 @@
+// prisma/schema.prisma
+// 역할: KPI Board DB 스키마 — DB구성.md §3 그대로 (★최우선 문서, 임의 변경 금지)
+// 연결: 모든 API 라우트 ← lib/prisma.ts ← 이 스키마
+// ✅할것: 변경 필요 시 사용자 승인 + 마이그레이션 + DB구성.md 갱신 동반
+// ⛔말것: companyId 없는 데이터 테이블 추가 금지, upsert 키(companyId, orderId) 변경 금지
+// 최근변경: 2026-07-11 DB구성.md §3 스키마 최초 반영
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id              Int              @id @default(autoincrement())
+  name            String
+  createdAt       DateTime         @default(now())
+  departments     Department[]
+  salesRecords    SalesRecord[]
+  mappingProfiles MappingProfile[]
+  importLogs      ImportLog[]
+  settings        Setting[]
+}
+
+model Department {
+  id        Int     @id @default(autoincrement())
+  companyId Int
+  code      String // SALES, DEV, PROD, QUALITY, PURCHASE, MATERIAL, EQUIPMENT
+  name      String // 영업·매출, 개발, 생산, 품질, 구매, 자재, 설비
+  isActive  Boolean @default(false) // 1차: SALES만 true
+  sortOrder Int     @default(0)
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code])
+}
+
+model SalesRecord {
+  id           Int        @id @default(autoincrement())
+  companyId    Int
+  orderId      String // 주문ID
+  orderDate    DateTime // 주문일자
+  region       String // 지역
+  country      String // 국가
+  category     String // 제품분류
+  productName  String // 제품명
+  channel      String // 판매채널
+  customerType String // 고객유형
+  salesRep     String // 영업담당자
+  quantity     Int // 판매수량
+  unitPrice    Decimal    @db.Decimal(12, 2) // 단가(USD)
+  discountRate Decimal    @db.Decimal(6, 4) // 할인율 (0.054 = 5.4%)
+  revenue      Decimal    @db.Decimal(14, 2) // 매출액(USD) — 서버 재계산 검증
+  cogs         Decimal    @db.Decimal(14, 2) // 매출원가(USD)
+  profit       Decimal    @db.Decimal(14, 2) // 영업이익(USD) — 서버 재계산 검증
+  extraFields  Json? // 고객 고유 컬럼 {"담당부서":"해외영업1팀", ...}
+  importLogId  Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  company      Company    @relation(fields: [companyId], references: [id])
+  importLog    ImportLog? @relation(fields: [importLogId], references: [id])
+
+  @@unique([companyId, orderId]) // upsert 키
+  @@index([companyId, orderDate])
+  @@index([companyId, region])
+  @@index([companyId, category])
+  @@index([companyId, salesRep])
+}
+
+model MappingProfile {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String // 예: "본사 표준", "A대리점 양식"
+  mapping   Json // {"엑셀컬럼명": {"target":"orderId"} | {"target":"__extra__"} | {"target":"__skip__"}}
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, name])
+}
+
+model ImportLog {
+  id         Int           @id @default(autoincrement())
+  companyId  Int
+  fileName   String
+  totalRows  Int
+  inserted   Int
+  updated    Int
+  failed     Int
+  failDetail Json? // [{row:12, reason:"주문일자 형식 오류"}]
+  createdAt  DateTime      @default(now())
+  company    Company       @relation(fields: [companyId], references: [id])
+  records    SalesRecord[]
+}
+
+model Setting {
+  id        Int     @id @default(autoincrement())
+  companyId Int
+  key       String // "theme", "companyDisplayName"
+  value     String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, key])
+}
