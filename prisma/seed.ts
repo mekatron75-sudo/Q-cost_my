@@ -1,53 +1,104 @@
 /**
  * prisma/seed.ts
- * 역할: 초기 시드 — Company(1) / Department 7건(SALES만 active) / Setting(theme=blue)
- * 연결: DB구성.md §4 / npm run db:seed / prisma migrate dev 후 자동 실행
- * ✅할것: upsert로 멱등 실행(재실행해도 중복 생성 없음)
- * ⛔말것: SalesRecord 목업데이터 시드 금지(모든 매출 데이터는 엑셀 Import로만)
- * 최근변경: 2026-07-11 최초 작성
+ * 역할: 초기 시드 — 테넌트 루트(Organization MEGC / Plant 당진공장 / 부서 6종) + 표준 Q-cost 34코드 + 2026 기본 목표
+ * 연결: DB구성 §4 시드정책 / API명세 / lib/session.ts(첫 org·plant를 고정세션이 조회) / npm run db:seed
+ * ✅할것: upsert로 멱등 실행(재실행 중복 없음). 34코드는 code+category+cycle만 확정 — name은 placeholder(체계(참조) Import 시 upsert 갱신)
+ * ⛔말것: 더미 CostEntry·MonthlySales·RateItem 시드 금지(모든 실데이터는 엑셀 Import). 계산값 저장 금지.
+ * 최근변경: 2026-07-15 Phase 1 — kpi-board 시드를 Q-cost 테넌트 루트+34코드로 전면 교체
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, QcostCategory, Cycle } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-const DEPARTMENTS = [
-  { code: "SALES", name: "영업·매출", isActive: true, sortOrder: 1 },
-  { code: "DEV", name: "개발", isActive: false, sortOrder: 2 },
-  { code: "PROD", name: "생산", isActive: false, sortOrder: 3 },
-  { code: "QUALITY", name: "품질", isActive: false, sortOrder: 4 },
-  { code: "PURCHASE", name: "구매", isActive: false, sortOrder: 5 },
-  { code: "MATERIAL", name: "자재", isActive: false, sortOrder: 6 },
-  { code: "EQUIPMENT", name: "설비", isActive: false, sortOrder: 7 },
-];
+const ORG_NAME = "MEGC";
+const PLANT_NAME = "당진공장";
+
+// 부서 6종 — 부서_입력 6시트 대응 (DB구성 §1). name이 CostEntry Import의 부서 조회 키.
+const DEPARTMENTS = ["품질", "생산", "개발", "물류", "구매", "영업"];
+
+// 표준 Q-cost 34코드 — A1~A11(11)·P1~P9(9)·IF1~IF8(8)·EF1~EF6(6).
+// name은 placeholder(코드값). 실제 항목명·정의·산출식은 체계(참조) 시트 Import 시 (orgId,code) 기준 upsert로 채움(ERD §4).
+function buildCodes(): { category: QcostCategory; code: string }[] {
+  const spec: [QcostCategory, number][] = [
+    [QcostCategory.A, 11],
+    [QcostCategory.P, 9],
+    [QcostCategory.IF, 8],
+    [QcostCategory.EF, 6],
+  ];
+  const out: { category: QcostCategory; code: string }[] = [];
+  for (const [category, count] of spec) {
+    for (let i = 1; i <= count; i++) out.push({ category, code: `${category}${i}` });
+  }
+  return out; // 총 34
+}
 
 async function main() {
-  const company = await prisma.company.upsert({
-    where: { id: 1 },
-    update: { name: "(주)데모전자" },
-    create: { id: 1, name: "(주)데모전자" },
+  // 1) 테넌트 루트 조직 (고정 id로 멱등)
+  const org = await prisma.organization.upsert({
+    where: { id: "seed-org-megc" },
+    update: { name: ORG_NAME },
+    create: { id: "seed-org-megc", name: ORG_NAME },
   });
 
-  for (const d of DEPARTMENTS) {
+  // 2) 공장
+  const plant = await prisma.plant.upsert({
+    where: { orgId_name: { orgId: org.id, name: PLANT_NAME } },
+    update: {},
+    create: { orgId: org.id, name: PLANT_NAME },
+  });
+
+  // 3) 부서 6종
+  for (let i = 0; i < DEPARTMENTS.length; i++) {
+    const name = DEPARTMENTS[i];
     await prisma.department.upsert({
-      where: { companyId_code: { companyId: company.id, code: d.code } },
-      update: { name: d.name, isActive: d.isActive, sortOrder: d.sortOrder },
-      create: { companyId: company.id, ...d },
+      where: { orgId_name: { orgId: org.id, name } },
+      update: { sortNo: i + 1 },
+      create: { orgId: org.id, name, sortNo: i + 1 },
     });
   }
 
-  const SETTINGS = [
-    { key: "theme", value: "blue" },
-    { key: "companyDisplayName", value: "(주)데모전자" },
-  ];
-  for (const s of SETTINGS) {
-    await prisma.setting.upsert({
-      where: { companyId_key: { companyId: company.id, key: s.key } },
-      update: { value: s.value },
-      create: { companyId: company.id, ...s },
+  // 4) 표준 34코드 (name=placeholder, Import 시 갱신. 기존 name/formula는 보존)
+  const codes = buildCodes();
+  for (const c of codes) {
+    await prisma.qcostCode.upsert({
+      where: { orgId_code: { orgId: org.id, code: c.code } },
+      update: { category: c.category },
+      create: {
+        orgId: org.id,
+        category: c.category,
+        code: c.code,
+        name: c.code, // placeholder
+        cycle: Cycle.MONTHLY,
+        active: true,
+      },
     });
   }
 
-  console.log("Seed 완료: Company 1건 / Department 7건 / Setting 2건");
+  // 5) 2026 기본 목표(조직 설정값 — DB구성 §2 예시치). target 화면(Phase 8)에서 편집 가능.
+  await prisma.annualTarget.upsert({
+    where: { plantId_year: { plantId: plant.id, year: 2026 } },
+    update: {},
+    create: {
+      orgId: org.id,
+      plantId: plant.id,
+      year: 2026,
+      targetSales: 19110000, // 천원 — 목표 누적매출
+      ratioA: 0.003,
+      ratioP: 0.0045,
+      ratioIF: 0.0005,
+      ratioEF: 0.002, // 합 1%
+    },
+  });
+
+  const counts = {
+    org: await prisma.organization.count(),
+    plant: await prisma.plant.count(),
+    department: await prisma.department.count(),
+    qcostCode: await prisma.qcostCode.count(),
+    annualTarget: await prisma.annualTarget.count(),
+  };
+  console.log("✅ seed 완료:", counts);
+  if (counts.qcostCode !== 34) throw new Error(`QcostCode 34 기대, 실제 ${counts.qcostCode}`);
 }
 
 main()

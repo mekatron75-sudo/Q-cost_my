@@ -22,8 +22,8 @@
 
 | Phase | 이름 | 핵심 산출물 | 크기 | 상태 |
 |---|---|---|---|---|
-| 0 | 부트스트랩·문서정리 | docs/ 정리, 고정세션 헬퍼, 기존 kpi-board 격리 | S | ☐ |
-| 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ☐ |
+| 0 | 부트스트랩·문서정리 | docs/ 정리, 고정세션 헬퍼, 기존 kpi-board 격리 | S | ✅ 0a2fdd9 |
+| 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ✅ init_qcost |
 | 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·agg·excel + 실측검증(26,236.435) | M | ☐ |
 | 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ☐ |
 | 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ☐ |
