@@ -26,7 +26,7 @@
 | B | No | — | 무시(화면 재부여) |
 | C | 발생일 | occurredOn | Date. **비어 있으면 행 SKIP**(빈 템플릿 행) |
 | D | 부서 | deptId | 이름으로 Department 조회. 없으면 반려 사유 `DEPT_NOT_FOUND` |
-| E | 분류 | — (검증용) | "평가비용/예방비용/내부실패/외부실패" → Code의 category와 대조, 불일치 시 **Code 우선** + 경고 |
+| E | 분류 | — (검증용) | "평가비용/예방비용/내부실패/외부실패" → Code의 category와 대조. **불일치 시 자동 우선 없이 반려(CATEGORY_MISMATCH)** — 사용자가 Code/분류를 수정 후 재Import (2026-07-15 결정) |
 | F | Code | codeId | QcostCode.code 조회. 없으면 반려 `CODE_NOT_FOUND` |
 | G | 항목 | — | 무시(QcostCode.name으로 파생 표시) |
 | H | 상세내용 | detail | 문자열 trim |
@@ -41,7 +41,7 @@
 **행 판정**: `발생일(C) 비어있음 AND (M~R 전부 0/빈값)` → SKIP. 발생일 없이 금액만 있으면 반려 `DATE_REQUIRED`.
 **yearMonth**: occurredOn에서 `YYYY-MM` 파생.
 **실측 특이 케이스 (테스트 픽스처로 고정)**:
-1. 생산_입력 8행: 분류="평가비용"인데 Code="IF5" → **Code 우선(IF)** + 경고 1건. (엑셀 DASHBOARD도 Code 기준 집계로 검증됨)
+1. 생산_입력 8행: 분류="평가비용"인데 Code="IF5"(276천원, "AL 테스트용_NITROGEN TANK"). **실측 재확인 결과 엑셀 DASHBOARD는 분류(E)열 기준 집계**(이 276을 평가(A)에 포함, A누적 3187.105) — 기존 문서의 "Code 우선/DASHBOARD도 Code 기준" 기술은 **오류였음**. 업무 성격상 신뢰성 평가비용이 맞아 **원본 Code를 IF5→A10('신뢰성 및 기타 평가비용')으로 정정**(2026-07-15, 백업 `*.orig.xlsx` 보존). 이후 분류≠Code는 자동 우선하지 않고 **반려** 처리가 표준.
 2. 품질_입력에 L5=0인데 O5=73.239처럼 인건비 0 + 타비용만 있는 행 다수 → 정상.
 3. 발생월과 작성월(C2)이 다른 행 존재(예: 작성월 4월 시트에 5·6월 건) → **발생일 기준** yearMonth 사용, 작성월은 무시.
 
