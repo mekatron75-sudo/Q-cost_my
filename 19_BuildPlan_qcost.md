@@ -29,7 +29,7 @@
 | 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ✅ 4a CRUD+가드+감사 / 4b import(멱등:공장+파일월 교체)·export. 실측 Import→26,236.435·재Import 멱등·Export 왕복 15검증 |
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ✅ 5a sales·targets(매출 누적 8,210,600·비율경고) / 5b codes·rates(임률파서·VIEWER 403). 실측 12+18검증 |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ✅ agg 빌더 + 6라우트. dashboard=엑셀 DASHBOARD 부동소수점 일치(골든7+실측21) |
-| 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |
+| 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ✅ Chart.js 이식(KPI·월추이콤보·PAF/부서도넛 드릴다운·부서스택·TOP10·버블·상세표). 실DB API·드릴다운 로직 검증 |
 | 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ☐ |
 | 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ☐ |
 | 10 | 화면-마스터/운영군 | code·rate🔒·close·org·user | M | ☐ |
@@ -80,8 +80,9 @@
 
 ### Phase 7 ★ — 화면 home 대시보드 (L)
 - v7 통합 HTML 인터랙티브 대시보드 이식(코드 이식 X, 데이터는 API): KPI 4카드·PAF도넛 드릴다운·부서 스택·월추이, MonthPicker/부서필터 연동.
-- **DoD:** 실 DB 수치·드릴다운 동작.
-- **커밋:** `feat: home 대시보드 — 인터랙티브 차트·드릴다운`
+- **DoD:** 실 DB 수치·드릴다운 동작. ✅ 달성(SSR 200 + 3 API(dashboard·analytics/dept·cost-entries) 실측 · 드릴다운/필터/TOP10 순수로직 7테스트).
+- **구현 메모:** `components/dashboard/HomeDashboard.tsx`(client, Chart.js). 데이터=서버 계산 API만(KPI·비율·집계 재구현 금지 — TOP10/버블/표는 서버가 준 row.total 그룹핑만). 파생로직은 `lib/dashboard/filter.ts`(cumulativeRows·applyFilters·toggle·topCodes)로 분리·단위검증. 도넛 조각 클릭→분류/부서 드릴다운(재클릭 해제). 브라우저 자동화(playwright) 미설치 → 클릭은 순수로직 테스트로 대체.
+- **커밋:** `feat: Phase 7 — home 인터랙티브 대시보드(Chart.js·드릴다운)`
 
 ### Phase 8 — 화면 입력군 (L)
 - `cost`(DataTable 인라인 + ImportZone + F1 컬럼매핑 모달), `sales`, `target`.

@@ -1,27 +1,12 @@
 /**
  * app/(main)/home/page.tsx  — 화면 home(대시보드)
- * 역할: Phase 3 골격. 주 API /api/dashboard(계산). 인터랙티브 차트·드릴다운은 Phase 7 구현
- * 연결: ActionBar / ComingSoon / 13_ProjectMap(home=VIEWER)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 인터랙티브 대시보드(HomeDashboard) 마운트. 데이터·계산은 전부 서버 API(/api/dashboard 등)
+ * 연결: components/dashboard/HomeDashboard(클라이언트) / 13_ProjectMap(home=VIEWER)
+ * ✅할것: 얇은 서버 래퍼(세션 프레임은 (main)/layout이 담당), 목업·계산 재구현 금지
+ * 최근변경: 2026-07-15 Phase 7 — 골격 → 인터랙티브 대시보드 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
+import HomeDashboard from "@/components/dashboard/HomeDashboard";
 
 export default function HomePage() {
-  return (
-    <>
-      <ActionBar title="대시보드" sub="홈 › 인터랙티브 · 드릴다운" help="home">
-        <button className="btn export" disabled>
-          ⬇ Export
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="home"
-        phase="Phase 7"
-        role="VIEWER"
-        api="/api/dashboard"
-        note="KPI 4카드 · PAF 도넛 드릴다운 · 부서 스택 · 월추이 (실측 26,236.435천원)."
-      />
-    </>
-  );
+  return <HomeDashboard />;
 }
