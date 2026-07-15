@@ -26,7 +26,7 @@
 | 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ✅ init_qcost |
 | 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·excel + 실측검증(26,236.435) | M | ✅ 2a(formulas 16) + 2b(excel 파서 13) = 29테스트. agg는 Phase 6로 |
 | 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ✅ frame·13라우트·spay테마3종·피커. 테마지속=쿠키(Setting 테이블 부재→DB저장 후속) |
-| 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ◑ 4a CRUD+가드+감사 완료(실측 13검증). 남음=4b import/export+26,236.435 왕복 |
+| 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ✅ 4a CRUD+가드+감사 / 4b import(멱등:공장+파일월 교체)·export. 실측 Import→26,236.435·재Import 멱등·Export 왕복 15검증 |
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ☐ |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |
@@ -62,8 +62,9 @@
 
 ### Phase 4 ★ — API-A: cost 원장 (L, 필요시 4a/4b 분할)
 - `/api/cost-entries` GET(계산 laborCost·total·summary)·POST·PATCH·DELETE, `/import`(v7 파싱→검증→트랜잭션 upsert), `/export`(xlsx). 마감월 423·권한·계산필드 400 가드, AuditLog.
-- **DoD:** import→GET 합계 26,236.435 일치, 재import 멱등, export 왕복.
-- **커밋:** `feat: cost 원장 API + Import/Export·가드`
+- **DoD:** import→GET 합계 26,236.435 일치, 재import 멱등, export 왕복. ✅ 달성(실측 스크립트 4a 13검증 + 4b 15검증, 전체 47테스트 green).
+- **구현 메모(4b 결정):** CostEntry 자연키 부재 → **재Import 멱등 = «공장 + 파일에 있는 yearMonth»만 트랜잭션 삭제 후 삽입**(사용자 결정 2026-07-15). 대상 월 하나라도 마감이면 원자적 423. cost import는 부서시트만 저장(매출·코드 시트는 Phase 5 각 엔드포인트). 인프라: lib/errors·http(envelope)·db/tenant(가드·감사)·zod·serialize·import/costImport·export/costExport. 실측 데이터 49건이 dev DB에 상주(멱등이라 재실행 안전).
+- **커밋:** 4a `feat: Phase 4a — cost-entries CRUD + 가드 + AuditLog` / 4b `feat: cost 원장 Import/Export·멱등`
 
 ### Phase 5 — API-B: 매출·목표·마스터 (M)
 - `/api/sales`(누적·전월대비)·`/targets`(비율합≠1% 경고)·`/codes`·`/rates`(MANAGER·기밀)·각 import.
