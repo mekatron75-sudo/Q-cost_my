@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="spay-dark"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-cost — Phase 3 프레임 미리보기 (13화면 골격)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<!--
+  preview_phase3_프레임.html — Phase 3 결과물 시각 확인용 정적 미리보기(다운로드/오프라인 열람)
+  실제 앱: Next.js app/(main)/ 라우트 + components/frame·common. 이 파일은 그 프레임을 1:1 재현한 스냅샷일 뿐,
+  코드/데이터 이식 대상이 아님. 값은 골격(placeholder)이며 실데이터는 앱에서 DB→API로 렌더됨.
+-->
+<style>
+/* ── globals.css 정본 CSS변수(spay-dark/light/mint) 그대로 ── */
+:root,[data-theme=spay-dark]{--bg:#0B0E14;--surface:#161B26;--surface2:#1D2432;--surface3:#242D3E;--border:#232A38;--text:#E6EAF2;--dim:#8A93A6;--faint:#5E6678;--accent:#1E6FFF;--accent-strong:#4C8DFF;--accent-soft:rgba(30,111,255,.16);--amber:#FFC542;--amber-soft:rgba(255,197,66,.14);--danger:#FF5A5F;--danger-soft:rgba(255,90,95,.14);--ok:#2DD4A7;--btn-txt:#FFFFFF;--radius:14px;--card-shadow:0 6px 18px rgba(0,0,0,.28)}
+[data-theme=spay-light]{--bg:#F4F6FA;--surface:#FFFFFF;--surface2:#EDF1F8;--surface3:#E2E9F5;--border:#D8DFEC;--text:#1A2233;--dim:#66708A;--faint:#98A1B5;--accent:#1E6FFF;--accent-strong:#0F5BE0;--accent-soft:rgba(30,111,255,.10);--amber:#D98E06;--amber-soft:rgba(217,142,6,.12);--danger:#E5484D;--danger-soft:rgba(229,72,77,.10);--ok:#0FA97F;--btn-txt:#FFFFFF;--radius:14px;--card-shadow:0 6px 16px rgba(23,43,99,.08)}
+[data-theme=spay-mint]{--bg:#0A1210;--surface:#131D1A;--surface2:#1A2823;--surface3:#22332C;--border:#24352F;--text:#E4F2EC;--dim:#8FA69C;--faint:#5E7269;--accent:#2DD4A7;--accent-strong:#5CE7C1;--accent-soft:rgba(45,212,167,.16);--amber:#FFC542;--amber-soft:rgba(255,197,66,.14);--danger:#FF5A5F;--danger-soft:rgba(255,90,95,.14);--ok:#2DD4A7;--btn-txt:#06231C;--radius:14px;--card-shadow:0 6px 18px rgba(0,0,0,.30)}
+:root{--cat-a:#1E6FFF;--cat-a-soft:rgba(30,111,255,.16);--cat-p:#2DD4A7;--cat-p-soft:rgba(45,212,167,.16);--cat-if:#FFC542;--cat-if-soft:rgba(255,197,66,.15);--cat-ef:#FF5A5F;--cat-ef-soft:rgba(255,90,95,.15)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:"Pretendard",system-ui,sans-serif;font-size:13px}
+.app-frame{display:grid;grid-template-rows:44px 1fr;grid-template-columns:200px 1fr;grid-template-areas:"topbar topbar" "sidebar main";height:100vh}
+.app-topbar{grid-area:topbar;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 14px}
+.logo{font-weight:800;font-size:14px;color:var(--accent-strong)}
+.app-sidebar{grid-area:sidebar;background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;scrollbar-width:thin;padding-bottom:12px}
+.side-group{font-size:10px;font-weight:800;color:var(--faint);letter-spacing:.08em;padding:10px 14px 4px;text-transform:uppercase}
+.side-item{display:flex;align-items:center;gap:8px;padding:7px 14px;font-size:13px;color:var(--dim);cursor:pointer;border-right:2px solid transparent}
+.side-item:hover{background:var(--surface3);color:var(--text)}
+.side-item.active{background:var(--accent-soft);color:var(--accent-strong);border-right-color:var(--accent);font-weight:700}
+.app-main{grid-area:main;overflow-y:auto;padding-bottom:30px}
+.actionbar{height:42px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;position:sticky;top:0;z-index:30}
+.crumb{font-size:15px;font-weight:800}.crumb small{font-weight:400;color:var(--faint);font-size:11px;margin-left:8px}
+.ab-right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface3)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--btn-txt)}.btn.primary:hover{background:var(--accent-strong)}
+.btn.export{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.pick{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;height:26px;padding:0 8px;font-size:12px}
+.badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:9px;font-size:11px;font-weight:700}
+.b-ok{color:var(--ok);background:rgba(63,217,154,.14)}.b-warn{color:var(--amber);background:var(--amber-soft)}
+.banner{background:var(--danger-soft);border:1px solid var(--danger);color:var(--danger);padding:8px 14px;border-radius:var(--radius);font-size:12px;font-weight:700;margin:12px 14px 0}
+.note{color:var(--faint);font-size:11px;padding:8px 14px}.dim{color:var(--dim)}
+.coming{margin:14px;padding:28px 22px;border:1px dashed var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--card-shadow)}
+.coming h2{font-size:15px;font-weight:800;margin-bottom:6px}
+.coming p{font-size:12.5px;color:var(--dim);margin:3px 0}
+.coming code{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:12px}
+.coming .meta{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.previewbar{background:var(--amber-soft);color:var(--amber);border-bottom:1px solid var(--amber);font-size:11.5px;font-weight:700;padding:5px 14px;text-align:center}
+@media(max-width:900px){.app-frame{grid-template-columns:0 1fr}.app-sidebar{display:none}}
+</style></head><body>
+
+<div class="app-frame">
+  <header class="app-topbar">
+    <span class="logo">◼ Q-cost 관리</span>
+    <select class="pick" title="공장 선택"><option>MEGC · 당진공장</option></select>
+    <div class="ab-right">
+      <button class="btn" title="도움말(준비 중)">❓</button>
+      <select class="pick" id="themeSel" onchange="document.documentElement.dataset.theme=this.value" title="테마">
+        <option value="spay-dark">🎨 삼성페이 Dark</option>
+        <option value="spay-light">🎨 삼성페이 Light</option>
+        <option value="spay-mint">🎨 삼성페이 Mint</option>
+      </select>
+      <span class="dim" style="font-size:12px">고정세션 · ADMIN</span>
+    </div>
+  </header>
+
+  <nav class="app-sidebar" id="nav"></nav>
+
+  <main class="app-main">
+    <div class="previewbar">📎 Phase 3 정적 미리보기 — 실제 앱은 Next.js에서 DB→API로 데이터를 채웁니다. 아래는 빈 라우트 골격입니다.</div>
+    <div id="screen"></div>
+  </main>
+</div>
+
+<script>
+// 실제 Sidebar.tsx NAV·각 page.tsx와 동일한 구성
+const NAV=[
+ {group:"대시보드",items:[["home","📊 대시보드"]]},
+ {group:"입력",items:[["cost","✏️ 품질비용 입력"],["sales","💰 매출 입력"]]},
+ {group:"분석",items:[["trend","📈 월별 추이"],["dept","🏢 부서별 분석"],["paf","🧭 PAF 구조 분석"],["report","📄 월간 리포트"]]},
+ {group:"마스터",items:[["code","📚 Q-cost 체계"],["rate","🔒 임률·단가"],["target","🎯 연간 목표"]]},
+ {group:"운영",items:[["close","🗓 월마감"],["org","🏭 조직 관리"],["user","👥 사용자·권한"]]},
+];
+const monthPicker=`<span style="display:inline-flex;gap:6px"><select class="pick"><option>2026년</option></select><select class="pick"><option>6월</option></select></span>`;
+const bSave=`<button class="btn primary" disabled>💾 저장</button>`;
+const bImport=`<button class="btn" disabled>⬆ Import</button>`;
+const bExport=`<button class="btn export" disabled>⬇ Export</button>`;
+// [title, sub, phase, role, api, note, actions(html), banner]
+const S={
+ home:["대시보드","홈 › 인터랙티브 · 드릴다운","Phase 7","VIEWER","/api/dashboard","KPI 4카드 · PAF 도넛 드릴다운 · 부서 스택 · 월추이 (실측 26,236.435천원).",bExport,false],
+ cost:["품질비용 입력","입력 › cost · EDITOR","Phase 8","EDITOR","/api/cost-entries (+import/export)","엑셀 B~S열 원장 · 인건비/합계는 계산열(저장 금지) · v7 컬럼매핑 모달.",monthPicker+bImport+bExport+bSave,false],
+ sales:["매출 입력","입력 › sales · MANAGER","Phase 8","MANAGER","/api/sales","월별 매출액(천원) 입력 · 누적매출액·전월대비(%)는 입력 즉시 재계산(계산열).",monthPicker+bSave,false],
+ target:["연간 목표","마스터 › target · ADMIN","Phase 8","ADMIN","/api/targets","분류별 목표비율(A/P/IF/EF, 합 1%) 입력 · 환산 목표금액(천원)은 매출목표×비율 계산.",bSave,false],
+ trend:["월별 추이","분석 › trend · VIEWER","Phase 9","VIEWER","/api/trend","월별 Q-cost·매출·KPI 추이(READ 전용 계산).",bExport,false],
+ dept:["부서별 분석","분석 › dept · VIEWER","Phase 9","VIEWER","/api/analytics/dept","부서(품질·생산·개발·물류·구매·영업)별 Q-cost 스택·비중(READ 전용).",bExport,false],
+ paf:["PAF 구조 분석","분석 › paf · VIEWER","Phase 9","VIEWER","/api/analytics/paf","예방(P)·평가(A)·내부실패(IF)·외부실패(EF) 구조 비중·추이(READ 전용).",bExport,false],
+ report:["월간 리포트","분석 › report · MANAGER","Phase 9","MANAGER","/api/report/monthly (+export)","월간 종합 리포트(요약·표·차트) + 엑셀 Export.",monthPicker+bExport,false],
+ code:["Q-cost 체계","마스터 › code · 쓰기 ADMIN","Phase 10","VIEWER","/api/codes","표준 34코드(A1~11·P1~9·IF1~8·EF1~6) · 체계(참조) 시트 Import 시 name/정의 갱신.",bImport+bSave,false],
+ rate:["임률·단가 마스터","마스터 › rate · 조회 MANAGER / 쓰기 ADMIN","Phase 10","MANAGER","/api/rates (+import)","기준 임률(S1~S13)·공정별 용기단가 등 기밀 마스터 · VIEWER 접근 403.",bImport+bSave,true],
+ close:["월마감","운영 › close · MANAGER","Phase 10","MANAGER","/api/close","월 마감 시 해당월 cost·sales 입력 423 잠금 · 재오픈 지원.",monthPicker+`<button class="btn primary" disabled>🗓 마감</button>`,false],
+ org:["조직 관리","운영 › org · ADMIN","Phase 10","ADMIN","/api/plants · /api/departments","공장(Plant)·부서(Department) 관리 · 부서명은 CostEntry Import 조회 키.",bSave,false],
+ user:["사용자·권한","운영 › user · ADMIN","Phase 10","ADMIN","/api/users","사용자·역할 관리 · ADMIN(전체) › MANAGER(집계·마감·기밀) › EDITOR(자기부서 입력) › VIEWER(조회).",bSave,false],
+};
+
+// 사이드바 렌더
+let nav="";
+for(const g of NAV){
+  nav+=`<div class="side-group">${g.group}</div>`;
+  for(const [id,label] of g.items) nav+=`<div class="side-item" data-s="${id}" onclick="go('${id}')">${label}</div>`;
+}
+document.getElementById('nav').innerHTML=nav;
+
+function go(id){
+  const s=S[id];
+  document.querySelectorAll('.side-item').forEach(e=>e.classList.toggle('active',e.dataset.s===id));
+  const banner=s[7]?`<div class="banner">🔒 기밀 정보 — 임률·단가·인건비는 MANAGER 이상만 열람 가능하며 외부 유출을 금합니다.</div>`:"";
+  document.getElementById('screen').innerHTML=`
+    <div class="actionbar">
+      <span class="crumb">${s[0]}<small>${s[1]}</small></span>
+      <div class="ab-right">${s[6]}<button class="btn" title="도움말(준비 중)">❓</button></div>
+    </div>
+    ${banner}
+    <div class="coming">
+      <h2>이 화면은 ${s[2]}에서 구현됩니다</h2>
+      <p>화면 ID: <b>${id}</b> · 라우트 <code>/${id}</code></p>
+      <p>주 API: <code>${s[4]}</code></p>
+      <p>${s[5]}</p>
+      <div class="meta"><span class="badge b-ok">${s[2]}</span><span class="badge b-warn">최소 역할 ${s[3]}</span></div>
+    </div>
+    <div class="note">※ Phase 3 골격 — 빈 13라우트가 공통 프레임(Topbar/Sidebar/ActionBar) 안에서 전환됨을 확인하는 화면입니다.</div>`;
+}
+go('home');
+</script>
+</body></html>

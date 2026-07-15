@@ -26,7 +26,7 @@
 | 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ✅ init_qcost |
 | 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·excel + 실측검증(26,236.435) | M | ✅ 2a(formulas 16) + 2b(excel 파서 13) = 29테스트. agg는 Phase 6로 |
 | 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ✅ frame·13라우트·spay테마3종·피커. 테마지속=쿠키(Setting 테이블 부재→DB저장 후속) |
-| 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ☐ |
+| 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ◑ 4a CRUD+가드+감사 완료(실측 13검증). 남음=4b import/export+26,236.435 왕복 |
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ☐ |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |

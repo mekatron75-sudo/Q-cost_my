@@ -8,6 +8,7 @@
  * 최근변경: 2026-07-15 Phase 0 최초 작성 — 고정 세션(orgId=seed org, role=ADMIN)
  */
 import { prisma } from "@/lib/prisma";
+import { ForbiddenError } from "@/lib/errors";
 
 /** 역할 위계: ADMIN > MANAGER > EDITOR > VIEWER (API명세 §0) */
 export type Role = "ADMIN" | "MANAGER" | "EDITOR" | "VIEWER";
@@ -60,11 +61,9 @@ export function hasRole(session: Session, min: Role): boolean {
   return ROLE_RANK[session.role] >= ROLE_RANK[min];
 }
 
-/** 미달 시 throw — 라우트에서 catch하여 403 FORBIDDEN 응답으로 변환. */
+/** 미달 시 throw — lib/http.fail()이 403 FORBIDDEN 응답으로 변환. */
 export function requireRole(session: Session, min: Role): void {
   if (!hasRole(session, min)) {
-    const err = new Error(`FORBIDDEN: ${min} 이상 권한 필요 (현재 ${session.role})`);
-    err.name = "ForbiddenError";
-    throw err;
+    throw new ForbiddenError(`${min} 이상 권한이 필요합니다 (현재 ${session.role})`);
   }
 }
