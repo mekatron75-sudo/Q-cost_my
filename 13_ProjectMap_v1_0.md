@@ -1,6 +1,6 @@
 # 앱파일구성_프로젝트맵_v1.0.md — 품질비용(Q-cost) 관리 SaaS
 
-> 버전: v1.0 | 갱신: 2026-07-14 | 개발하며 "파일경로 확정" 열을 채운다(AGENTS §2).
+> 버전: v1.0 | 갱신: 2026-07-16 | 개발하며 "파일경로 확정" 열을 채운다(AGENTS §2).
 > 스택: Next.js(App Router) + TypeScript + PostgreSQL + Prisma + SheetJS + Recharts + NextAuth.
 
 ---
@@ -40,10 +40,10 @@ qcost-app/
 | cost | 품질비용 입력 | B | /api/cost-entries(+import/export) | CostEntry | EDITOR | |
 | sales | 매출 입력 | B | /api/sales | MonthlySales | MANAGER | |
 | target | 연간 목표 | B | /api/targets | AnnualTarget | ADMIN | |
-| trend | 월별 추이 | E | /api/trend | (계산) | VIEWER | |
-| dept | 부서별 분석 | E | /api/analytics/dept | (계산) | VIEWER | |
-| paf | PAF 구조 분석 | E | /api/analytics/paf | (계산) | VIEWER | |
-| report | 월간 리포트 | E | /api/report/monthly(+export) | (계산) | MANAGER | |
+| trend | 월별 추이 | E | /api/trend | (계산) | VIEWER | ✅ app/(main)/trend/page.tsx · /api/trend(+export) |
+| dept | 부서별 분석 | E | /api/analytics/dept | (계산) | VIEWER | ✅ app/(main)/dept/page.tsx · /api/analytics/dept(+export) |
+| paf | PAF 구조 분석 | E | /api/analytics/paf | (계산) | VIEWER | ✅ app/(main)/paf/page.tsx · /api/analytics/paf(+export) |
+| report | 월간 리포트 | E | /api/report/monthly(+export) | (계산) | MANAGER | ✅ app/(main)/report/page.tsx · /api/report/monthly(+export) |
 | code | Q-cost 체계 | B | /api/codes | QcostCode | VIEWER(쓰기 ADMIN) | |
 | rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | |
 | close | 월마감 | B | /api/close | MonthClose | MANAGER | |
@@ -66,5 +66,19 @@ qcost-app/
 
 모든 소스 파일 상단 ≤20행: 역할 / 연결(화면ID=라우트=API) / ✅해야할것 / ⛔하지말것 / 최근변경 1줄. grep-friendly: `home` 화면 = `/home` 라우트 = `/api/dashboard`.
 
+## 5. 개발 진행 상태 (Phase)
+
+| Phase | 범위 | 상태 |
+|---|---|---|
+| 6 | dashboard·trend·dept·paf·report 계산 API (GET) | ✅ 완료 |
+| 7 | home 인터랙티브 대시보드 (Chart.js·드릴다운) | ✅ 완료 |
+| 8 | cost·sales·target 입력 화면 + Import 미리보기 모달 | ✅ 완료 |
+| 9 | trend·dept·paf·report 화면 + Export | ✅ **완료** |
+
+**Phase 9 검증 결과 (2026-07-16, `scripts/verify-phase9.mjs` 12 pass / 0 fail):**
+- SSR 4화면(trend·dept·paf·report) 200 · 각 계산 API·Export(xlsx) 정상
+- 실측 일치: 금월 Q-cost 9,590 · 누적 26,236.435 · 예방+평가 14,678.284 · 실패 11,558.151
+- build ✅ · tsc --noEmit ✅ · 단위 테스트 69/69 ✅
+
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가.*
