@@ -28,7 +28,7 @@
 | 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ✅ frame·13라우트·spay테마3종·피커. 테마지속=쿠키(Setting 테이블 부재→DB저장 후속) |
 | 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ✅ 4a CRUD+가드+감사 / 4b import(멱등:공장+파일월 교체)·export. 실측 Import→26,236.435·재Import 멱등·Export 왕복 15검증 |
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ✅ 5a sales·targets(매출 누적 8,210,600·비율경고) / 5b codes·rates(임률파서·VIEWER 403). 실측 12+18검증 |
-| 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
+| 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ✅ agg 빌더 + 6라우트. dashboard=엑셀 DASHBOARD 부동소수점 일치(골든7+실측21) |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |
 | 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ☐ |
 | 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ☐ |
@@ -74,8 +74,9 @@
 
 ### Phase 6 — API-C: 대시보드·분석 계산 (M)
 - `/api/dashboard`(DASHBOARD 1:1)·`/trend`·`/analytics/dept`·`/analytics/paf`·`/report/monthly(+export)`. 전부 GET 계산.
-- **DoD:** dashboard 응답이 엑셀 스냅샷과 소수점 일치.
-- **커밋:** `feat: dashboard·trend·dept·paf·report 계산 API`
+- **DoD:** dashboard 응답이 엑셀 스냅샷과 소수점 일치. ✅ 달성(부동소수점까지 일치: 실패비율 0.06048221350078493·총비율 0.1372916535845107 = DASHBOARD C27/C28).
+- **구현 메모:** 집계는 `lib/calc/agg.ts`(순수: buildDashboard·buildTrend·buildDept·buildPaf, monthEntries/cumulativeEntries) — KPI 분모=AnnualTarget.targetSales(19,110,000, 실적매출 아님). 로더 `lib/query/agg.ts`(loadAggEntries/DeptNames/Target)·`lib/query/costEntries.ts`. 라우트 dashboard·trend·analytics/dept(mode month|cum)·analytics/paf·report/monthly(+export 3시트, MANAGER). 검증 tests/agg-dashboard(골든7)·verify-phase6(실측21).
+- **커밋:** `feat: Phase 6 — dashboard·trend·dept·paf·report 계산 API`
 
 ### Phase 7 ★ — 화면 home 대시보드 (L)
 - v7 통합 HTML 인터랙티브 대시보드 이식(코드 이식 X, 데이터는 API): KPI 4카드·PAF도넛 드릴다운·부서 스택·월추이, MonthPicker/부서필터 연동.
