@@ -1,29 +1,13 @@
 /**
  * app/(main)/report/page.tsx  — 화면 report(월간 리포트)
- * 역할: Phase 3 골격. 주 API /api/report/monthly(+export). MANAGER 이상. 리포트·Export는 Phase 9
- * 연결: ActionBar / MonthPicker / ComingSoon / 13_ProjectMap(report=MANAGER)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 세션 plantId 주입 → ReportScreen(client). 데이터·계산은 /api/report/monthly
+ * 연결: lib/session / components/analytics/ReportScreen / 13_ProjectMap(report=MANAGER)
+ * 최근변경: 2026-07-15 Phase 9 — 골격 → 분석 화면 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
-import MonthPicker from "@/components/common/MonthPicker";
+import { getSession } from "@/lib/session";
+import ReportScreen from "@/components/analytics/ReportScreen";
 
-export default function ReportPage() {
-  return (
-    <>
-      <ActionBar title="월간 리포트" sub="분석 › report · MANAGER" help="report">
-        <MonthPicker />
-        <button className="btn export" disabled>
-          ⬇ Export
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="report"
-        phase="Phase 9"
-        role="MANAGER"
-        api="/api/report/monthly (+export)"
-        note="월간 종합 리포트(요약·표·차트) + 엑셀 Export."
-      />
-    </>
-  );
+export default async function ReportPage() {
+  const session = await getSession();
+  return <ReportScreen plantId={session.plantId ?? ""} />;
 }

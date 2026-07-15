@@ -31,7 +31,7 @@
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ✅ agg 빌더 + 6라우트. dashboard=엑셀 DASHBOARD 부동소수점 일치(골든7+실측21) |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ✅ Chart.js 이식(KPI·월추이콤보·PAF/부서도넛 드릴다운·부서스택·TOP10·버블·상세표). 실DB API·드릴다운 로직 검증 |
 | 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ✅ cost(인라인그리드+Import 미리보기모달)·sales·target. 신규저장→재조회 유지·dryRun 미리보기 검증(8) |
-| 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ☐ |
+| 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ◑ 화면4종+Export3엔드포인트 완성(build·tsc·69테스트 green). 라이브 검증은 로컬 DB 재시작 후 verify-phase9 |
 | 10 | 화면-마스터/운영군 | code·rate🔒·close·org·user | M | ☐ |
 | 11 ★ | 인증·테넌트 + 전체검증·마감 | NextAuth·역할가드·미들웨어 → 실측 왕복검증·README·AGENTS | L | ☐ |
 
@@ -92,8 +92,9 @@
 
 ### Phase 9 — 화면 분석군 (M)
 - `trend`·`dept`·`paf`·`report` + 각 Export 버튼.
-- **DoD:** 각 화면 API 연동·Export 다운로드.
-- **커밋:** `feat: trend·dept·paf·report 화면 + Export`
+- **DoD:** 각 화면 API 연동·Export 다운로드. ◑ 코드 완성·build 통과. 라이브 검증(verify-phase9)은 로컬 DB 재시작 후 수행 예정(2026-07-16 세션에서 postmaster 교착으로 보류).
+- **구현 메모:** 화면 `components/analytics/{Trend,Dept,Paf,Report}Screen.tsx`(client, /api/trend·analytics/dept·analytics/paf·report/monthly 조회 + Chart.js). 공용 `components/charts/Chartjs.tsx`(생명주기+useThemeTick)·`lib/ui/cat.ts`(분류 색/라벨). Export: 신규 `/api/trend/export`·`/api/analytics/dept/export`·`/api/analytics/paf/export`(+기존 report/export) — `lib/export/analyticsExport.ts`·`lib/export/stream.ts`(xlsxResponse). 데이터는 서버 계산 API만.
+- **커밋:** `feat: Phase 9 — trend·dept·paf·report 화면 + Export`
 
 ### Phase 10 — 화면 마스터/운영군 (M)
 - `code`·`rate`(🔒 MANAGER)·`close`(월마감)·`org`·`user`.

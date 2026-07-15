@@ -1,27 +1,13 @@
 /**
  * app/(main)/trend/page.tsx  — 화면 trend(월별 추이)
- * 역할: Phase 3 골격. 주 API /api/trend(계산·READ 전용). 차트는 Phase 9
- * 연결: ActionBar / ComingSoon / 13_ProjectMap(trend=VIEWER)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 세션 plantId 주입 → TrendScreen(client). 데이터·계산은 /api/trend
+ * 연결: lib/session / components/analytics/TrendScreen / 13_ProjectMap(trend=VIEWER)
+ * 최근변경: 2026-07-15 Phase 9 — 골격 → 분석 화면 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
+import { getSession } from "@/lib/session";
+import TrendScreen from "@/components/analytics/TrendScreen";
 
-export default function TrendPage() {
-  return (
-    <>
-      <ActionBar title="월별 추이" sub="분석 › trend · VIEWER" help="trend">
-        <button className="btn export" disabled>
-          ⬇ Export
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="trend"
-        phase="Phase 9"
-        role="VIEWER"
-        api="/api/trend"
-        note="월별 Q-cost·매출·KPI 추이(READ 전용 계산)."
-      />
-    </>
-  );
+export default async function TrendPage() {
+  const session = await getSession();
+  return <TrendScreen plantId={session.plantId ?? ""} />;
 }
