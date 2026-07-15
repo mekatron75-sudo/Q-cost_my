@@ -1,55 +1,25 @@
 /**
  * app/layout.tsx
- * 역할: 전역 레이아웃 — 테마 SSR 반영(FOUC 방지), Pretendard, Topbar+Sidebar 프레임(레이아웃 7규칙 ①②③)
- * 연결: Setting(theme·companyDisplayName) DB 직접 조회 → html[data-theme] / Topbar·Sidebar
- * ✅할것: 테마는 렌더 전에 html 속성으로 지정(F6), 콘텐츠는 app-main 내부 스크롤
- * ⛔말것: localStorage 테마 저장 금지, body 스크롤 금지
- * 최근변경: 2026-07-11 최초 작성
+ * 역할: Q-cost SaaS 전역 루트 레이아웃 (Phase 0 임시 — 최소 골격). Phase 3에서 AppFrame(Topbar/Sidebar/ActionBar·테마3종)으로 교체.
+ * 연결: 전 화면(home·cost·sales·target·trend·dept·paf·report·code·rate·close·org·user) 공통 래퍼
+ * ✅할것: DB 의존 없는 순수 셸 유지(Phase 1 스키마 교체 중에도 부팅 가능), globals.css 로드
+ * ⛔말것: localStorage 테마 저장 금지, body 스크롤 금지, 여기서 DB 조회 금지(Phase 3 프레임이 담당)
+ * 최근변경: 2026-07-15 Phase 0 — 레거시 kpi-board 레이아웃을 _legacy로 격리하고 중립 셸로 신설
  */
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { isThemeName, type ThemeName } from "@/lib/theme";
-import Topbar from "@/components/layout/Topbar";
-import Sidebar from "@/components/layout/Sidebar";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "KPI Board — 성과지표 관리",
-  description: "엑셀 Import로 자동 생성되는 성과 대시보드",
+  title: "Q-cost 관리 SaaS",
+  description: "품질비용(Q-cost) 관리 — 엑셀 Import로 자동 생성되는 성과 대시보드",
 };
 
-export const dynamic = "force-dynamic";
-
-async function loadSettings(): Promise<{ theme: ThemeName; companyName: string }> {
-  try {
-    const settings = await prisma.setting.findMany({ where: { companyId: 1 } });
-    const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
-    const theme = isThemeName(map.theme ?? "") ? (map.theme as ThemeName) : "blue";
-    return { theme, companyName: map.companyDisplayName ?? "(주)데모전자" };
-  } catch {
-    return { theme: "blue", companyName: "(주)데모전자" };
-  }
-}
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { theme, companyName } = await loadSettings();
   return (
-    <html lang="ko" data-theme={theme}>
-      <head>
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-        />
-      </head>
-      <body>
-        <div className="app-frame">
-          <Topbar companyName={companyName} />
-          <Sidebar />
-          <main className="app-main">{children}</main>
-        </div>
-      </body>
+    <html lang="ko" data-theme="blue">
+      <body>{children}</body>
     </html>
   );
 }

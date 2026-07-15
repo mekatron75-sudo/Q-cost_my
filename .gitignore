@@ -18,5 +18,9 @@ build/
 # prisma
 prisma/*.db
 
+# data fixtures (기밀 — Q-cost 엑셀 원본은 커밋 금지)
+data/*.xlsx
+data/*.xls
+
 # temp
 .claude/settings.local.json

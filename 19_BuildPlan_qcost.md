@@ -1,0 +1,109 @@
+# 19_BuildPlan_qcost.md — Q-cost 관리 SaaS 개발 단계 계획서
+
+> 버전: v1.0 | 갱신: 2026-07-15 | 기준선 결정: **기존 리포 확장** + **고정 세션 먼저(인증 후반)**
+> 한 Phase = 한 세션 = 한 커밋. 새 세션은 "Phase N 진행" 한 줄로 이어감.
+> ★ = 위험/핵심(실측 검증·계약 확정). 크면 착수 시 그 자리에서 a/b로 반 쪼갬.
+
+---
+
+## 기준선 (재사용 / 신규)
+
+| 구분 | 기존 kpi-board 재사용 | Q-cost 신규·교체 |
+|---|---|---|
+| 스택 | Next 15·Prisma·xlsx·zod·vitest·tailwind | — |
+| 컴포넌트 | 레이아웃 프레임(Topbar/Sidebar/ActionBar)·DataTable·ImportZone·KpiCard·ChartCard·theme·format | 13화면 페이지·MonthPicker·PlantPicker·ConfidentialBanner·HelpButton |
+| lib | excel/format 패턴·prisma 클라이언트 | calc/formulas·agg·zod 스키마·db/tenant(고정세션) |
+| DB | — | 11테이블 전면 교체(Organization~AuditLog) |
+| API | import/export 패턴 | 30여 엔드포인트 신규 |
+
+---
+
+## 전체 단계 (12 Phase)
+
+| Phase | 이름 | 핵심 산출물 | 크기 | 상태 |
+|---|---|---|---|---|
+| 0 | 부트스트랩·문서정리 | docs/ 정리, 고정세션 헬퍼, 기존 kpi-board 격리 | S | ☐ |
+| 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ☐ |
+| 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·agg·excel + 실측검증(26,236.435) | M | ☐ |
+| 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ☐ |
+| 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ☐ |
+| 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ☐ |
+| 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
+| 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |
+| 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ☐ |
+| 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ☐ |
+| 10 | 화면-마스터/운영군 | code·rate🔒·close·org·user | M | ☐ |
+| 11 ★ | 인증·테넌트 + 전체검증·마감 | NextAuth·역할가드·미들웨어 → 실측 왕복검증·README·AGENTS | L | ☐ |
+
+---
+
+## 각 단계 상세 (목표 · DoD · 커밋)
+
+### Phase 0 — 부트스트랩·문서정리 (S)
+- docs/ 정리(01~18), data/ v7 엑셀 픽스처 확인, `lib/session.ts`(orgId=1·role 고정 목 세션), 기존 kpi-board 라우트/페이지 `(legacy)` 격리(삭제 X).
+- **DoD:** `npm run dev` 기동, 문서 트리 = 프로젝트맵 §1.
+- **커밋:** `chore: Q-cost 부트스트랩 — 문서정리·고정세션 헬퍼`
+
+### Phase 1 — DB 스키마 + seed (M)
+- DB구성 §2 그대로 11테이블, 마이그레이션, seed=표준 34코드만(A1~11·P1~9·IF1~8·EF1~6). 더미 금지.
+- **DoD:** migrate 성공, seed 후 QcostCode 34행.
+- **커밋:** `feat: DB 11테이블 스키마·마이그레이션·34코드 seed`
+
+### Phase 2 ★ — lib 계산·엑셀 + 단위테스트 (M)
+- `formulas.ts`(인건비=hours×hc×rate, 합계, 누적, 목표금액, KPI 3종), `agg.ts`, `excel.ts`(v7 부서시트 파서). TDD: 실측 먼저 — 총 26,236.435 / 금월 9,590 / KPI 0.0605%·0.1373%·100%.
+- **DoD:** 실측 테스트 전부 통과.
+- **커밋:** `feat: calc/agg/excel lib + 실측 검증테스트`
+
+### Phase 3 — 레이아웃 프레임 + 고정세션 (M)
+- 기존 프레임 재사용, 13항목 사이드바(대시보드/입력/분석/마스터/운영), ActionBar(저장·Import·Export), 테마 3종, MonthPicker·PlantPicker·ConfidentialBanner·HelpButton 골격.
+- **DoD:** 빈 13라우트가 프레임 안에서 전환.
+- **커밋:** `feat: 레이아웃 프레임·테마3종·공통 피커`
+
+### Phase 4 ★ — API-A: cost 원장 (L, 필요시 4a/4b 분할)
+- `/api/cost-entries` GET(계산 laborCost·total·summary)·POST·PATCH·DELETE, `/import`(v7 파싱→검증→트랜잭션 upsert), `/export`(xlsx). 마감월 423·권한·계산필드 400 가드, AuditLog.
+- **DoD:** import→GET 합계 26,236.435 일치, 재import 멱등, export 왕복.
+- **커밋:** `feat: cost 원장 API + Import/Export·가드`
+
+### Phase 5 — API-B: 매출·목표·마스터 (M)
+- `/api/sales`(누적·전월대비)·`/targets`(비율합≠1% 경고)·`/codes`·`/rates`(MANAGER·기밀)·각 import.
+- **DoD:** 매출 import→누적 검증, VIEWER의 rates 403.
+- **커밋:** `feat: sales·target·code·rate API`
+
+### Phase 6 — API-C: 대시보드·분석 계산 (M)
+- `/api/dashboard`(DASHBOARD 1:1)·`/trend`·`/analytics/dept`·`/analytics/paf`·`/report/monthly(+export)`. 전부 GET 계산.
+- **DoD:** dashboard 응답이 엑셀 스냅샷과 소수점 일치.
+- **커밋:** `feat: dashboard·trend·dept·paf·report 계산 API`
+
+### Phase 7 ★ — 화면 home 대시보드 (L)
+- v7 통합 HTML 인터랙티브 대시보드 이식(코드 이식 X, 데이터는 API): KPI 4카드·PAF도넛 드릴다운·부서 스택·월추이, MonthPicker/부서필터 연동.
+- **DoD:** 실 DB 수치·드릴다운 동작.
+- **커밋:** `feat: home 대시보드 — 인터랙티브 차트·드릴다운`
+
+### Phase 8 — 화면 입력군 (L)
+- `cost`(DataTable 인라인 + ImportZone + F1 컬럼매핑 모달), `sales`, `target`.
+- **DoD:** 신규 건 저장→새로고침 유지, Import 매핑→저장.
+- **커밋:** `feat: cost·sales·target 입력 화면 + Import 모달`
+
+### Phase 9 — 화면 분석군 (M)
+- `trend`·`dept`·`paf`·`report` + 각 Export 버튼.
+- **DoD:** 각 화면 API 연동·Export 다운로드.
+- **커밋:** `feat: trend·dept·paf·report 화면 + Export`
+
+### Phase 10 — 화면 마스터/운영군 (M)
+- `code`·`rate`(🔒 MANAGER)·`close`(월마감)·`org`·`user`.
+- **DoD:** 마감 후 해당월 입력 423, 재오픈 동작.
+- **커밋:** `feat: code·rate·close·org·user 화면`
+
+### Phase 11 ★ — 인증·테넌트 + 전체검증·마감 (L)
+- 고정세션→NextAuth Credentials 교체, 역할 가드·orgId 미들웨어 강제. PRD §6 4항목 재검증(왕복·403·유지), README_실행방법·AGENTS·프로젝트맵 "파일경로 확정".
+- **DoD:** PRD §6 전부 통과.
+- **커밋:** `feat: NextAuth·테넌트격리 + 전체 실측검증·문서마감`
+
+---
+
+## 진행 규칙
+- 한 Phase = 한 세션 = 한 커밋. 착수 시 크면 a/b 분할.
+- 절대원칙 공통: 목업·하드코딩 집계 금지 / 계산값 저장 금지 / upsert 멱등 / 모든 쿼리 orgId 조건.
+- ★ Phase(2·4·7·11)는 실측·계약 확정 구간 — 검증 통과 없이 다음 Phase 금지.
+
+*변경이력: v1.0 (2026-07-15) 최초 작성.*

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-cost SaaS ERD — 데이터 연계도 v1.0</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+body{background:#0a1526;color:#e9effc;font-family:Pretendard,system-ui,sans-serif;margin:0;padding:20px}
+h1{font-size:18px;font-weight:800;margin:0 0 4px}
+p{color:#93a7cd;font-size:13px;margin:0 0 16px}
+.wrap{background:#101f38;border:1px solid #22406e;border-radius:10px;padding:16px;overflow:auto}
+.mermaid{min-width:1300px}
+.legend{margin-top:12px;font-size:12px;color:#93a7cd;line-height:1.8}
+.legend b{color:#4d9bff}
+</style></head><body>
+<h1>품질비용(Q-cost) 관리 SaaS — 데이터 연계도 (ERD) v1.0</h1>
+<p>근거: 당진공장 v7 엑셀 실측 + DB구성_v1.0_확정판.md · 정본: docs/ERD.md · 계산값(인건비·합계·KPI)은 저장하지 않음</p>
+<div class="wrap"><pre class="mermaid">
+erDiagram
+  %% ===== 테넌트 계층 =====
+  Organization ||--o{ Plant : "orgId"
+  Organization ||--o{ Department : "orgId"
+  Organization ||--o{ User : "orgId"
+  Department |o--o{ User : "deptId(소속)"
+
+  %% ===== 핵심 원장 사슬 =====
+  Plant ||--o{ CostEntry : "plantId"
+  Department ||--o{ CostEntry : "deptId(D열 부서)"
+  QcostCode ||--o{ CostEntry : "codeId(F열 Code)"
+
+  %% ===== 매출·목표 =====
+  Plant ||--o{ MonthlySales : "월별 매출액(C열)"
+  Plant ||--o{ AnnualTarget : "연간 목표+비율4종"
+
+  %% ===== 마스터·운영 =====
+  Plant ||--o{ RateItem : "임률·단가 S1~S13 (기밀)"
+  Plant ||--o{ MonthClose : "월마감 잠금(423)"
+  Organization ||--o{ AuditLog : "변경이력"
+
+  Organization { string id PK  string name "예: MEGC" }
+  Plant { string id PK  string orgId FK  string name "예: 당진공장" }
+  Department { string id PK  string orgId FK  string name "품질~영업+커스텀"  int sortNo }
+  User { string id PK  string orgId FK  string deptId FK  string email  string role "ADMIN/MANAGER/EDITOR/VIEWER" }
+  QcostCode { string id PK  string category "A/P/IF/EF"  string code "A1..EF6 34종"  string name  string formula  string cycle "월/반기/건" }
+  CostEntry { string id PK  string plantId FK  string deptId FK  string codeId FK  date occurredOn "C열"  string yearMonth  string detail "H열"  decimal hours "I열"  decimal headcount "J열"  decimal rate "K열"  decimal materialCost "M열"  decimal outsourceCost "N열"  decimal travelCost "O열"  decimal feeCost "P열"  decimal disposalCost "Q열"  decimal etcCost "R열" }
+  MonthlySales { string id PK  string plantId FK  int year  int month  decimal amount "매출액 천원" }
+  AnnualTarget { string id PK  string plantId FK  int year  decimal targetSales "19110000"  decimal ratioA "0.3pct"  decimal ratioP "0.45pct"  decimal ratioIF "0.05pct"  decimal ratioEF "0.2pct" }
+  RateItem { string id PK  string plantId FK  string group "S/CONTAINER"  string code "S1..S13"  decimal value  bool isConfidential }
+  MonthClose { string id PK  string plantId FK  string yearMonth  datetime closedAt  string closedBy }
+  AuditLog { string id PK  string orgId FK  string action "C/U/D/IMPORT/CLOSE"  string table_  json diff }
+</pre></div>
+<div class="legend">
+<b>저장하지 않는 계산값</b> — 인건비(L)=시간×인원×임률 · 합계(S)=인건비+비용6종 · 누적매출·전월대비 ·
+분류별 목표금액=targetSales×ratio · KPI 3종(실패비율·총비율·달성률) → 전부 lib/calc/formulas.ts에서 GET 시 계산.<br>
+<b>기밀</b> — RateItem은 MANAGER 조회·ADMIN 쓰기. EDITOR는 S6/S7 단건 lookup만.
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'dark', er:{fontSize:12}});</script>
+</body></html>

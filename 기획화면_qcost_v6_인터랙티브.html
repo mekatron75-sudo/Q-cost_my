@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-cost 품질비용 대시보드 — 기획화면 v6 (다크·인터랙티브)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0B0E14;--surface:#161B26;--surface2:#1D2432;--surface3:#242D3E;--border:#232A38;
+--text:#E6EAF2;--dim:#8A93A6;--faint:#5E6678;--accent:#1E6FFF;--accent2:#4C8DFF;
+--ok:#2DD4A7;--warn:#FFC542;--danger:#FF5A5F;
+--cat-a:#5AA7FF;--cat-p:#2DD4A7;--cat-if:#FFC542;--cat-ef:#FF5A5F}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Pretendard",system-ui,sans-serif;font-size:13px}
+.wrap{max-width:1440px;margin:0 auto;padding:22px 26px 60px}
+.hd{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.hd h1{font-size:21px;font-weight:800}
+.hd .sub{color:var(--dim);font-size:12px;margin-top:2px}
+.hd-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:6px 14px;font-size:12px;color:var(--dim)}
+.pill b{color:var(--text)}
+.pill.live{color:var(--ok)} .pill.live::before{content:'● ';font-size:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.filters{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
+.f label{display:block;font-size:11px;color:var(--faint);margin-bottom:5px;font-weight:700}
+.f select{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;height:34px;min-width:130px;padding:0 10px;font-size:13px}
+.btn{height:34px;padding:0 16px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12.5px;font-weight:700;cursor:pointer;margin-left:auto}
+.btn:hover{background:var(--surface3)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:12px;padding:14px 16px}
+.kpi.g{border-left-color:var(--ok)} .kpi.r{border-left-color:var(--danger)} .kpi.y{border-left-color:var(--warn)}
+.kpi .l{font-size:11.5px;color:var(--dim);font-weight:700}
+.kpi .v{font-size:26px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11px;color:var(--faint);margin-top:4px}
+.grid{display:grid;gap:16px;margin-bottom:16px}
+.g-1{grid-template-columns:1fr}
+.g-2{grid-template-columns:1fr 1fr}
+.g-3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1100px){.g-2,.g-3{grid-template-columns:1fr}}
+.ch-t{font-size:14.5px;font-weight:800}
+.ch-s{font-size:11.5px;color:var(--dim);margin:3px 0 12px}
+.ch-s .drill{color:var(--accent2)}
+canvas{max-width:100%}
+.tbl-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.tbl-top input{flex:0 0 340px;background:var(--surface2);border:1px solid var(--accent);border-radius:18px;height:34px;padding:0 16px;color:var(--text);font-size:13px;outline:none}
+.cnt{margin-left:auto;color:var(--dim);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;white-space:nowrap}
+th{color:var(--dim);font-size:11.5px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--surface)}
+th:hover{color:var(--text)} th .ar{color:var(--faint);font-size:10px}
+td{padding:7px 10px;border-bottom:1px solid var(--border)}
+td.num{text-align:right;font-variant-numeric:tabular-nums} th.num{text-align:right}
+td.pos{color:var(--ok)}
+.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}
+.b-A{color:var(--cat-a);background:rgba(90,167,255,.14)} .b-P{color:var(--cat-p);background:rgba(45,212,167,.14)}
+.b-IF{color:var(--cat-if);background:rgba(255,197,66,.14)} .b-EF{color:var(--cat-ef);background:rgba(255,90,95,.14)}
+.tblwrap{max-height:560px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.note{color:var(--faint);font-size:11px;margin-top:14px;line-height:1.6}
+</style></head><body><div class="wrap">
+
+<div class="hd">
+  <div><h1>◼ Q-cost 품질비용 대시보드</h1>
+  <div class="sub">MEGC 당진공장 · PAF 4분류(평가·예방·내부실패·외부실패) · 단위: 천원</div></div>
+  <div class="hd-right">
+    <span class="pill live">API 모드 대응 · 기획화면은 실측 스냅샷</span>
+    <span class="pill">분석 기간 <b>2026.01 ~ 2026.06</b></span>
+    <span class="pill">목표 누적매출 <b>19,110,000</b>천원 · 목표 1%</span>
+  </div>
+</div>
+
+<div class="card filters" id="filters">
+  <div class="f"><label>연월</label><select id="f-month"><option value="">전체 (1~6월)</option></select></div>
+  <div class="f"><label>부서</label><select id="f-dept"><option value="">전체 부서</option></select></div>
+  <div class="f"><label>분류</label><select id="f-cat"><option value="">전체 분류</option>
+    <option value="A">평가비용(A)</option><option value="P">예방비용(P)</option>
+    <option value="IF">내부실패(IF)</option><option value="EF">외부실패(EF)</option></select></div>
+  <div class="f"><label>Code</label><select id="f-code"><option value="">전체 Code</option></select></div>
+  <button class="btn" id="resetBtn">필터 초기화</button>
+</div>
+
+<div class="kpis" id="kpiRow"></div>
+
+<div class="grid g-1"><div class="card">
+  <div class="ch-t">월별 Q-cost 추이 · 실패비용 비중</div>
+  <div class="ch-s">막대=분류별 월간 비용(좌축), 선=실패비용 비중 %(우축) — 6월 예방투자로 실패비중 급락</div>
+  <canvas id="ch-trend" height="86"></canvas>
+</div></div>
+
+<div class="grid g-2">
+  <div class="card"><div class="ch-t">분류별 구성비</div>
+    <div class="ch-s">PAF 구조 — <span class="drill">조각 클릭 → 해당 분류로 전체 필터</span></div>
+    <canvas id="ch-cat" height="180"></canvas></div>
+  <div class="card"><div class="ch-t">부서별 구성비</div>
+    <div class="ch-s">어느 부서에서 발생했나 — <span class="drill">조각 클릭 → 부서 필터</span></div>
+    <canvas id="ch-dept" height="180"></canvas></div>
+</div>
+
+<div class="grid g-3">
+  <div class="card" style="grid-column:span 1"><div class="ch-t">부서 × 분류 비용</div>
+    <div class="ch-s">부서별 비용 구조 (스택)</div>
+    <canvas id="ch-deptcat" height="210"></canvas></div>
+  <div class="card"><div class="ch-t">Code별 TOP 10</div>
+    <div class="ch-s">비용이 집중된 항목은? (금액 기준)</div>
+    <canvas id="ch-code" height="210"></canvas></div>
+  <div class="card"><div class="ch-t">건별 분포 (월 × 금액)</div>
+    <div class="ch-s">고액 건 탐지 — 점=건, 크기=금액</div>
+    <canvas id="ch-bubble" height="210"></canvas></div>
+</div>
+
+<div class="card">
+  <div class="ch-t" style="margin-bottom:2px">상세 비용 내역</div>
+  <div class="tbl-top">
+    <input id="searchBox" placeholder="🔍 부서, Code, 항목, 상세내용 검색…">
+    <span class="cnt" id="rowCount"></span>
+  </div>
+  <div class="tblwrap"><table>
+    <thead><tr id="theadRow"></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+</div>
+
+<div class="note">※ 기획화면 v6 (시각·동작 참고용) — 데이터는 당진공장 v7 엑셀 실측 스냅샷 49건(총 26,236.435천원, DASHBOARD 검증 일치).
+실전 앱은 아래 스크립트의 <b>getData() 한 곳만</b> /api 호출로 교체하며(주석 참조), localStorage·파일 직접 로드·목업 생성은 사용하지 않는다 (CLAUDE.md §3-1·§3-3 준수).</div>
+
+</div>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   데이터 어댑터 — 지침 준수 지점 (CLAUDE.md §3: DB↔API 다이렉트)
+   · 기획화면: v7 엑셀 실측 스냅샷 상수를 반환 (검증: 총 26,236.435)
+   · 실전 앱: 이 함수 "본문만" 아래 한 줄로 교체 — 화면·차트 코드 수정 불필요
+       const res = await fetch('/api/cost-entries?year=2026&plantId=...');
+       return await res.json();   // {rows, codes, sales} 동일 스키마
+   · 금지: localStorage, FileReader(엑셀 직접 로드), 하드코딩 집계값
+   ══════════════════════════════════════════════════════════════ */
+async function getData(){ return DATA_SNAPSHOT; }
+
+const DATA_SNAPSHOT = {"rows": [{"date": "2026-01-15", "dept": "품질", "cat": "P", "code": "P9", "detail": "기타예방비용(9배치 용기전진검사)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 73.239, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-19", "dept": "품질", "cat": "A", "code": "A11", "detail": "기타평가비용(연구소 기밀장비대여)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 82.172, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-21", "dept": "품질", "cat": "P", "code": "P6", "detail": "원자재/부품 협력사 관리비(에이스엔지니어링)", "hr": 8.0, "pp": 1.0, "rate": 27.0, "mat": 0, "out": 0, "trv": 225.839, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-02-02", "dept": "품질", "cat": "A", "code": "A4", "detail": "2월 계측기류 검교정", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 189.773, "fee": 528.66, "dsp": 0, "etc": 0}, {"date": "2026-03-06", "dept": "품질", "cat": "A", "code": "A4", "detail": "3월 계측기류 검교정(전자저울1,토크렌치2)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 132.0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "품질", "cat": "P", "code": "P9", "detail": "대산공장 예방점검 및 신규협력사(에이스) 실사", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 368.101, "dsp": 0, "etc": 0}, {"date": "2026-04-01", "dept": "품질", "cat": "A", "code": "A4", "detail": "4월 퍼징동 압력게이지 7종 검교정(비계획 리스트)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 1054.0, "dsp": 0, "etc": 0}, {"date": "2026-04-07", "dept": "품질", "cat": "A", "code": "A4", "detail": "4월 정기 검교정(저울,색차계)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 379.5, "dsp": 0, "etc": 0}, {"date": "2026-05-22", "dept": "품질", "cat": "A", "code": "A4", "detail": "4월 컨트롤케비넷 압력게이지 9종 검교정(비계획리스트)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 545.0, "dsp": 0, "etc": 0}, {"date": "2026-06-30", "dept": "품질", "cat": "P", "code": "P9", "detail": "외형검사 솔루션(3D 비전검사 S/W 1년사용비)", "hr": 0, "pp": 0, "rate": 0, "mat": 0, "out": 0, "trv": 0, "fee": 9400.0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "작업중 불량발생_알레이마 배관", "hr": 4.0, "pp": 2.0, "rate": 23.0, "mat": 773.655, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "작업중 불량발생_UNION-ELBOW_3/4\" FK", "hr": 1.0, "pp": 2.0, "rate": 23.0, "mat": 506.3, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "작업중 불량발생_UNION- STRAIGHT, CYLINDER", "hr": 1.0, "pp": 2.0, "rate": 23.0, "mat": 30.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "생산", "cat": "A", "code": "IF5", "detail": "AL 테스트용_NITROGEN TANK(고객요청)", "hr": 2.0, "pp": 1.0, "rate": 23.0, "mat": 230.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "EV01,02", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 140.396, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "UNION-STRAIGHT_GAUGE ADAPTER", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 101.8, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "NECT MTG BLOCK, PRESSURE GAUGE", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 34.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "FITTING-UNION_1/4\"", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 12.4, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "FITTING-PORT CONNECTOR_1/4\"", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 2.3, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "FITTING-MALE CONNECTOR NO.2", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 60.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "FITTING-MALE ADAPTOR NO.1", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 2.5, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "FITTING-FEMALE ADAPTOR NO.2", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 13.2, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "생산", "cat": "IF", "code": "IF5", "detail": "UNION- STRAIGHT, CYLINDER", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 60.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-04", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "고객사 7호차 A/S 대응(AL 대산공장)", "hr": 6.5, "pp": 2.0, "rate": 23.0, "mat": 0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-08", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "고객사 A/S 대응(5호차 밸브 리크)", "hr": 1.5, "pp": 2.0, "rate": 23.0, "mat": 0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "LEVER-LOTO", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 26.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "KEY-LOTO", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 32.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "FITTING-MALE CONNECTOR NO.2", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 30.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "FITTING-ELBOW STUB", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 8.6, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "UNION-STRAIGHT_3/4", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 459.5, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-15", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "UNION-BLOCK3/4\"", "hr": 1.0, "pp": 1.0, "rate": 23.0, "mat": 264.5, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-25", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "고객사 A/S 대응(PI 연결부 리크 발생)", "hr": 7.5, "pp": 2.0, "rate": 23.0, "mat": 0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-05-22", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "PRESSURE INDICATOR-HYDRGEN_1000bar", "hr": 0, "pp": 0, "rate": 0, "mat": 770.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-05-22", "dept": "생산", "cat": "EF", "code": "EF3", "detail": "UNION-STRAIGHT_GAUGE ADAPTER", "hr": 0, "pp": 0, "rate": 0, "mat": 50.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-02-02", "dept": "개발", "cat": "P", "code": "P9", "detail": "40ft 운용모니터링(전주평화 가스온도)", "hr": 8.0, "pp": 2.0, "rate": 27.0, "mat": 0, "out": 0, "trv": 207.0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-02-03", "dept": "개발", "cat": "P", "code": "P9", "detail": "40ft 운용모니터링(전주평화 가스온도)", "hr": 8.0, "pp": 2.0, "rate": 27.0, "mat": 0, "out": 0, "trv": 137.0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 1900.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 40.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 462.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 196.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 210.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 510.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-01-15", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "20FT AS용부품 구매", "hr": 0, "pp": 0, "rate": 0, "mat": 54.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(O-ring) - 1호차용기 융착내시경", "hr": 0, "pp": 0, "rate": 0, "mat": 405.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(Backup O-ring) - 1호차용기 융착내시경", "hr": 0, "pp": 0, "rate": 0, "mat": 1440.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(Fitting O-ring) - 1호차용기 융착내시경", "hr": 0, "pp": 0, "rate": 0, "mat": 160.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-03-31", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(Fitting Backup O-ring) - 1호차용기 융착내시경", "hr": 0, "pp": 0, "rate": 0, "mat": 640.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-04-30", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(Fitting Backup O-ring) - 1호차용기 융착내시경", "hr": 0, "pp": 0, "rate": 0, "mat": 640.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}, {"date": "2026-06-24", "dept": "물류", "cat": "EF", "code": "EF1", "detail": "40FT AS용부품 구매(GAS LIFTER-SAFETY)", "hr": 0, "pp": 0, "rate": 0, "mat": 190.0, "out": 0, "trv": 0, "fee": 0, "dsp": 0, "etc": 0}], "codes": {"A1": "시험/검사 설비 감가상각비", "A2": "시험/검사설비 돌발정비 수리비", "A3": "계측기 등 검사/시험 소모품비", "A4": "검교정비", "A5": "수입검사 인건비", "A6": "공정/최종 검사 인건비", "A7": "배치검사 인건비", "A8": "배치검사비(수수료 등)", "A9": "초품인장 시료비(배치인장 제외)", "A10": "신뢰성 및 기타 평가비용", "A11": "기타 평가비용", "P1": "품질인증 유지/관리비", "P2": "품질/공정 교육 인건비", "P3": "품질/공정 교육비", "P4": "시험/검사설비 예방정비(PM) 비용", "P5": "공정개선/설비개량비", "P6": "원자재/부품 협력사 관리비", "P7": "Test/시험비", "P8": "유상 A/S 및 검사비", "P9": "기타 예방비용", "IF1": "공정 중단비", "IF2": "공정 중단비_사급품 불량", "IF3": "재작업 비용", "IF4": "재선별/재검사 인건비", "IF5": "불량/악성재고 폐기", "IF6": "폐기 인건비", "IF7": "재고 유지비", "IF8": "기타 내부실패비용", "EF1": "AS_무상보증", "EF2": "반품/교환 운송비", "EF3": "반송품 재작업/폐기 비용", "EF4": "클레임/배상/리콜 비용", "EF5": "납기지연/지체상금", "EF6": "기타 외부실패비용"}, "sales": [4550000.0, 0.0, 3640000.0, 0.0, 0.0, 20600.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+
+/* ── 산식 (formulas.ts와 동일 — 계산값은 저장하지 않고 즉시 계산) ── */
+const labor = e => e.hr*e.pp*e.rate;
+const totalOf = e => labor(e)+e.mat+e.out+e.trv+e.fee+e.dsp+e.etc;
+const TARGET_SALES = 19110000, TARGET_RATIO = 0.01;
+const CATN = {A:'평가비용(A)', P:'예방비용(P)', IF:'내부실패(IF)', EF:'외부실패(EF)'};
+const CATC = {A:'#5AA7FF', P:'#2DD4A7', IF:'#FFC542', EF:'#FF5A5F'};
+const MONTHS = ['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'];
+const nf = v => v.toLocaleString('ko-KR',{maximumFractionDigits:1});
+const nf3 = v => v.toLocaleString('ko-KR',{maximumFractionDigits:3});
+
+/* ── 상태 & 필터 ── */
+const S = {month:'', dept:'', cat:'', code:'', q:''};
+let ALL = [], CODES = {}, SALES = [];
+const filtered = () => ALL.filter(e =>
+  (!S.month || e.date.slice(0,7)===S.month) && (!S.dept || e.dept===S.dept) &&
+  (!S.cat || e.cat===S.cat) && (!S.code || e.code===S.code) &&
+  (!S.q || (e.dept+e.code+(CODES[e.code]||'')+e.detail).toLowerCase().includes(S.q)));
+
+/* ── Chart.js 공통 ── */
+Chart.defaults.color = '#8A93A6';
+Chart.defaults.borderColor = 'rgba(35,42,56,.9)';
+Chart.defaults.font.family = 'Pretendard,system-ui,sans-serif';
+Chart.defaults.font.size = 11;
+const charts = {};
+function mk(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
+
+/* ── 렌더 ── */
+function renderKPI(rows){
+  const tot = rows.reduce((a,e)=>a+totalOf(e),0);
+  const fail = rows.filter(e=>e.cat==='IF'||e.cat==='EF').reduce((a,e)=>a+totalOf(e),0);
+  const allTot = ALL.reduce((a,e)=>a+totalOf(e),0);
+  const totalRatio = allTot/TARGET_SALES*100;
+  const K = [
+    {l:'선택범위 Q-cost',      v:nf(tot),                u:'천원', s:`${rows.length}건 · 전체누적 ${nf(allTot)}`, c:''},
+    {l:'실패비용 (IF+EF)',     v:nf(fail),               u:'천원', s:`선택범위 내 비중 ${tot?(fail/tot*100).toFixed(1):'0.0'}%`, c:'r'},
+    {l:'매출 대비 총품질비용',  v:totalRatio.toFixed(4),  u:'%',    s:'전체누적 ÷ 목표매출 19,110,000', c:'y'},
+    {l:'목표 달성률',           v:totalRatio<=TARGET_RATIO*100?'100':(TARGET_RATIO*100/totalRatio*100).toFixed(1), u:'%', s:'목표: 매출의 1% 이내', c:'g'},
+    {l:'예방·평가 투자 비중',   v:tot?((tot-fail)/tot*100).toFixed(1):'0.0', u:'%', s:'P+A ÷ 선택범위 합계', c:'g'},
+  ];
+  document.getElementById('kpiRow').innerHTML = K.map(k=>
+   `<div class="kpi ${k.c}"><div class="l">${k.l}</div><div class="v">${k.v}<span style="font-size:12px;color:var(--dim)"> ${k.u}</span></div><div class="s">${k.s}</div></div>`).join('');
+}
+
+function renderTrend(rows){
+  const by = Object.fromEntries(MONTHS.map(m=>[m,{A:0,P:0,IF:0,EF:0}]));
+  rows.forEach(e=>{ const m=e.date.slice(0,7); if(by[m]) by[m][e.cat]+=totalOf(e); });
+  const failPct = MONTHS.map(m=>{ const b=by[m],t=b.A+b.P+b.IF+b.EF; return t? +( (b.IF+b.EF)/t*100 ).toFixed(1):null; });
+  mk('ch-trend',{type:'bar',
+    data:{labels:MONTHS,datasets:[
+      ...['A','P','IF','EF'].map(c=>({label:CATN[c],data:MONTHS.map(m=>by[m][c]),backgroundColor:CATC[c],stack:'q',borderRadius:3,maxBarThickness:46})),
+      {type:'line',label:'실패비용 비중(%)',data:failPct,yAxisID:'y1',borderColor:'#4C8DFF',backgroundColor:'#4C8DFF',tension:.35,pointRadius:4,pointBackgroundColor:'#0B0E14',pointBorderWidth:2,borderWidth:2.5,spanGaps:true}]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',labels:{boxWidth:11,boxHeight:11}},
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.dataset.yAxisID==='y1'?c.parsed.y+'%':nf3(c.parsed.y)+'천원'}`}}},
+      scales:{x:{stacked:true,grid:{display:false}},
+        y:{stacked:true,ticks:{callback:v=>nf(v)}},
+        y1:{position:'right',min:0,max:100,grid:{drawOnChartArea:false},ticks:{callback:v=>v+'%'},title:{display:true,text:'실패비중'}}}}});
+}
+
+function doughnut(id, agg, onPick){
+  const labels=Object.keys(agg), data=labels.map(k=>agg[k].v), colors=labels.map(k=>agg[k].c);
+  mk(id,{type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderColor:'#0B0E14',borderWidth:2,hoverOffset:8}]},
+    options:{cutout:'58%',plugins:{legend:{position:'right',labels:{boxWidth:11,boxHeight:11,
+        generateLabels:ch=>ch.data.labels.map((l,i)=>({text:`${l}  ${nf(ch.data.datasets[0].data[i])} (${(ch.data.datasets[0].data[i]/data.reduce((a,b)=>a+b,0)*100||0).toFixed(1)}%)`,fillStyle:colors[i],strokeStyle:colors[i],index:i}))}},
+      tooltip:{callbacks:{label:c=>` ${nf3(c.parsed)}천원`}}},
+      onClick:(ev,els,ch)=>{ if(els.length){ onPick(ch.data.labels[els[0].index]); } }}});
+}
+
+function renderDoughnuts(rows){
+  const byCat={}; ['A','P','IF','EF'].forEach(c=>byCat[CATN[c]]={v:0,c:CATC[c],k:c});
+  rows.forEach(e=>byCat[CATN[e.cat]].v+=totalOf(e));
+  Object.keys(byCat).forEach(k=>{if(!byCat[k].v)delete byCat[k]});
+  doughnut('ch-cat',byCat,label=>{ const k=Object.entries(CATN).find(([,v])=>v===label)[0];
+    S.cat = S.cat===k? '':k; document.getElementById('f-cat').value=S.cat; renderAll(); });
+  const depts=[...new Set(ALL.map(e=>e.dept))];
+  const dcol=['#1E6FFF','#4C8DFF','#7FB0FF','#2DD4A7','#8A93A6','#FFC542'];
+  const byDept={}; depts.forEach((d,i)=>byDept[d]={v:0,c:dcol[i%dcol.length]});
+  rows.forEach(e=>byDept[e.dept].v+=totalOf(e));
+  Object.keys(byDept).forEach(k=>{if(!byDept[k].v)delete byDept[k]});
+  doughnut('ch-dept',byDept,d=>{ S.dept=S.dept===d?'':d; document.getElementById('f-dept').value=S.dept; renderAll(); });
+}
+
+function renderDeptCat(rows){
+  const depts=[...new Set(ALL.map(e=>e.dept))];
+  const agg=Object.fromEntries(depts.map(d=>[d,{A:0,P:0,IF:0,EF:0}]));
+  rows.forEach(e=>agg[e.dept][e.cat]+=totalOf(e));
+  mk('ch-deptcat',{type:'bar',
+    data:{labels:depts,datasets:['A','P','IF','EF'].map(c=>({label:CATN[c],data:depts.map(d=>agg[d][c]),backgroundColor:CATC[c],stack:'d',borderRadius:3,maxBarThickness:40}))},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${nf3(c.parsed.y)}천원`}}},
+      scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>nf(v)}}}}});
+}
+
+function renderCode(rows){
+  const agg={}; rows.forEach(e=>{ agg[e.code]=agg[e.code]||{v:0,cat:e.cat}; agg[e.code].v+=totalOf(e); });
+  const top=Object.entries(agg).sort((a,b)=>b[1].v-a[1].v).slice(0,10);
+  mk('ch-code',{type:'bar',
+    data:{labels:top.map(t=>t[0]),datasets:[{data:top.map(t=>t[1].v),backgroundColor:top.map(t=>CATC[t[1].cat]),borderRadius:3,maxBarThickness:18}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},
+      tooltip:{callbacks:{title:i=>`${i[0].label} · ${CODES[i[0].label]||''}`,label:c=>` ${nf3(c.parsed.x)}천원`}}},
+      scales:{x:{ticks:{callback:v=>nf(v)}},y:{grid:{display:false}}}}});
+}
+
+function renderBubble(rows){
+  const ds=['A','P','IF','EF'].map(c=>({label:CATN[c],backgroundColor:CATC[c]+'B3',borderColor:CATC[c],
+    data:rows.filter(e=>e.cat===c).map(e=>({x:+e.date.slice(5,7),y:totalOf(e),r:Math.max(4,Math.sqrt(totalOf(e))/6),d:e}))}));
+  mk('ch-bubble',{type:'bubble',data:{datasets:ds},
+    options:{plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>{const e=c.raw.d;return ` ${e.date} ${e.dept} ${e.code} ${nf3(totalOf(e))}천원`}}}},
+      scales:{x:{min:0.5,max:6.5,ticks:{stepSize:1,callback:v=>v+'월'},grid:{display:false}},y:{ticks:{callback:v=>nf(v)}}}}});
+}
+
+/* ── 상세 테이블 (검색·정렬) ── */
+let sortKey='date', sortDir=1;
+const COLS=[['date','발생일'],['dept','부서'],['cat','분류'],['code','Code'],['name','항목'],['detail','상세내용'],
+            ['labor','인건비',1],['total','합계',1]];
+function renderTable(rows){
+  const q=S.q;
+  const items=rows.map(e=>({...e,name:CODES[e.code]||'',labor:labor(e),total:totalOf(e)}))
+    .sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (x>y?1:x<y?-1:0)*sortDir;});
+  document.getElementById('theadRow').innerHTML=COLS.map(([k,l,num])=>
+    `<th class="${num?'num':''}" data-k="${k}">${l} <span class="ar">${sortKey===k?(sortDir>0?'▲':'▼'):'⇅'}</span></th>`).join('');
+  document.querySelectorAll('#theadRow th').forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k; if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1;} renderTable(filtered());});
+  document.getElementById('tbody').innerHTML=items.map(e=>
+    `<tr><td>${e.date}</td><td>${e.dept}</td><td><span class="badge b-${e.cat}">${CATN[e.cat]}</span></td>
+     <td>${e.code}</td><td>${e.name}</td><td>${e.detail}</td>
+     <td class="num">${e.labor?nf3(e.labor):''}</td><td class="num pos">${nf3(e.total)}</td></tr>`).join('');
+  const sum=items.reduce((a,e)=>a+e.total,0);
+  document.getElementById('rowCount').textContent=`${items.length}건 · 합계 ${nf3(sum)}천원`;
+}
+
+/* ── 초기화 & 전체 렌더 ── */
+function renderAll(){ const rows=filtered();
+  renderKPI(rows); renderTrend(rows); renderDoughnuts(rows);
+  renderDeptCat(rows); renderCode(rows); renderBubble(rows); renderTable(rows); }
+
+(async function init(){
+  const d = await getData();               // ★ 실전에서는 이 한 곳이 /api 호출
+  ALL=d.rows; CODES=d.codes; SALES=d.sales;
+  const mSel=document.getElementById('f-month');
+  MONTHS.forEach(m=>mSel.insertAdjacentHTML('beforeend',`<option value="${m}">${+m.slice(5)}월</option>`));
+  const dSel=document.getElementById('f-dept');
+  [...new Set(ALL.map(e=>e.dept))].forEach(x=>dSel.insertAdjacentHTML('beforeend',`<option>${x}</option>`));
+  const cSel=document.getElementById('f-code');
+  [...new Set(ALL.map(e=>e.code))].sort().forEach(x=>cSel.insertAdjacentHTML('beforeend',`<option value="${x}">${x} ${CODES[x]||''}</option>`));
+  const bind=(id,key)=>document.getElementById(id).onchange=e=>{S[key]=e.target.value;renderAll();};
+  bind('f-month','month');bind('f-dept','dept');bind('f-cat','cat');bind('f-code','code');
+  document.getElementById('searchBox').oninput=e=>{S.q=e.target.value.trim().toLowerCase();renderTable(filtered());};
+  document.getElementById('resetBtn').onclick=()=>{Object.keys(S).forEach(k=>S[k]='');
+    ['f-month','f-dept','f-cat','f-code'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('searchBox').value=''; renderAll();};
+  renderAll();
+})();
+</script></body></html>
