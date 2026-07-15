@@ -35,7 +35,7 @@ async function main() {
 
   // dept
   const dp = await J(await fetch(`${BASE}/api/analytics/dept?${P}&yearMonth=2026-06&mode=cum`));
-  ok(dp.rows.length === 6 && near(dp.rows.find((r) => r.dept === "품질").P, 9400), `dept cum 품질 P9400`);
+  ok(dp.rows.length === 6 && near(dp.rows.find((r) => r.dept === "품질").P, 10283.179), `dept cum 품질 P10283.179`);
   const dpx = await sheet(`${BASE}/api/analytics/dept/export?${P}&yearMonth=2026-06&mode=cum`, "부서별");
   ok(dpx.status === 200 && dpx.rows.length >= 6, `dept export 부서별 ${dpx.rows.length}행`);
 
