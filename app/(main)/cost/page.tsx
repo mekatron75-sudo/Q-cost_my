@@ -1,35 +1,14 @@
 /**
  * app/(main)/cost/page.tsx  — 화면 cost(품질비용 입력)
- * 역할: Phase 3 골격. 주 API /api/cost-entries(+import/export). DataTable 인라인+매핑모달은 Phase 8
- * 연결: ActionBar / MonthPicker / ComingSoon / 13_ProjectMap(cost=EDITOR)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 세션 plantId를 조회해 인라인 편집 그리드(CostScreen, client)에 주입
+ * 연결: lib/session(plantId) / components/cost/CostScreen / 13_ProjectMap(cost=EDITOR)
+ * ✅할것: 얇은 서버 래퍼(plantId 주입), 목업·계산 재구현 금지
+ * 최근변경: 2026-07-15 Phase 8 — 골격 → 입력 그리드 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
-import MonthPicker from "@/components/common/MonthPicker";
+import { getSession } from "@/lib/session";
+import CostScreen from "@/components/cost/CostScreen";
 
-export default function CostPage() {
-  return (
-    <>
-      <ActionBar title="품질비용 입력" sub="입력 › cost · EDITOR" help="cost">
-        <MonthPicker />
-        <button className="btn" disabled>
-          ⬆ Import
-        </button>
-        <button className="btn export" disabled>
-          ⬇ Export
-        </button>
-        <button className="btn primary" disabled>
-          💾 저장
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="cost"
-        phase="Phase 8"
-        role="EDITOR"
-        api="/api/cost-entries (+import/export)"
-        note="엑셀 B~S열 원장 · 인건비/합계는 계산열(저장 금지) · v7 컬럼매핑 모달."
-      />
-    </>
-  );
+export default async function CostPage() {
+  const session = await getSession();
+  return <CostScreen plantId={session.plantId ?? ""} />;
 }

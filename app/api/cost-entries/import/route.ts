@@ -2,7 +2,7 @@
  * app/api/cost-entries/import/route.ts  — 화면 cost의 엑셀 Import (★핵심)
  * 역할: v7 부서_입력 파싱→dept·code id 해석→검증→트랜잭션 저장. 멱등=«공장+파일에 있는 월»만 삭제 후 삽입
  * 연결: lib/excel(parseWorkbook) / lib/import/costImport(해석) / lib/db/tenant(마감가드·감사) / lib/session
- * ✅할것: 대상 월이 하나라도 마감이면 423(원자적 거부), 부분 반려는 200+rejected[], 삭제·삽입·감사는 한 트랜잭션
+ * ✅할것: 대상 월이 하나라도 마감이면 423(원자적 거부), 부분 반려는 200+rejected[], 삭제·삽입·감사는 한 트랜잭션. dryRun=1이면 저장 없이 미리보기 요약만
  * ⛔말것: 분류≠Code 자동 우선 금지(파서가 반려), 계산값 저장 금지, orgId 바디 신뢰 금지, 다른 시트(매출·코드)는 여기서 저장 금지
  * 최근변경: 2026-07-15 Phase 4b 최초 작성
  */
@@ -23,6 +23,7 @@ export const POST = handle(async (req) => {
   if (!(file instanceof File)) throw new ValidationError("file(.xlsx)이 필요합니다");
   const plantId = (form.get("plantId")?.toString() || session.plantId) ?? "";
   if (!plantId) throw new ValidationError("plantId가 필요합니다");
+  const dryRun = ["1", "true", "on"].includes((form.get("dryRun")?.toString() ?? "").toLowerCase());
   await assertPlantInOrg(session.orgId, plantId);
 
   // 파싱 (열 수 없는 파일은 전체 실패 422)
@@ -55,6 +56,17 @@ export const POST = handle(async (req) => {
       select: { yearMonth: true },
     });
     if (closed.length > 0) throw new MonthLockedError(closed.map((c) => c.yearMonth).join(", "));
+  }
+
+  // dryRun: 저장 없이 미리보기 요약만(모달 확인용)
+  if (dryRun) {
+    return ok({
+      dryRun: true,
+      inserted: resolved.length,
+      replacedMonths: months,
+      rejected,
+      warnings: parsed.warnings,
+    });
   }
 
   // 멱등 교체: 파일에 있는 월만 삭제 → 파싱행 삽입 → 감사 (한 트랜잭션)

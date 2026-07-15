@@ -30,7 +30,7 @@
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ✅ 5a sales·targets(매출 누적 8,210,600·비율경고) / 5b codes·rates(임률파서·VIEWER 403). 실측 12+18검증 |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ✅ agg 빌더 + 6라우트. dashboard=엑셀 DASHBOARD 부동소수점 일치(골든7+실측21) |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ✅ Chart.js 이식(KPI·월추이콤보·PAF/부서도넛 드릴다운·부서스택·TOP10·버블·상세표). 실DB API·드릴다운 로직 검증 |
-| 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ☐ |
+| 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ✅ cost(인라인그리드+Import 미리보기모달)·sales·target. 신규저장→재조회 유지·dryRun 미리보기 검증(8) |
 | 9 | 화면-분석군 | trend·dept·paf·report + Export | M | ☐ |
 | 10 | 화면-마스터/운영군 | code·rate🔒·close·org·user | M | ☐ |
 | 11 ★ | 인증·테넌트 + 전체검증·마감 | NextAuth·역할가드·미들웨어 → 실측 왕복검증·README·AGENTS | L | ☐ |
@@ -86,8 +86,9 @@
 
 ### Phase 8 — 화면 입력군 (L)
 - `cost`(DataTable 인라인 + ImportZone + F1 컬럼매핑 모달), `sales`, `target`.
-- **DoD:** 신규 건 저장→새로고침 유지, Import 매핑→저장.
-- **커밋:** `feat: cost·sales·target 입력 화면 + Import 모달`
+- **DoD:** 신규 건 저장→새로고침 유지, Import 매핑→저장. ✅ 달성(신규 POST→GET persist·PUT persist·Import dryRun 미리보기→확정 저장).
+- **구현 메모:** v7은 고정 템플릿이라 임의 컬럼매핑 대신 **Import 미리보기 모달**(dryRun=1 서버 파싱→삽입건수·교체월·반려·경고 표시→확정). cost=인라인 편집 그리드(POST/PATCH/DELETE, 인건비·합계는 lib/calc/formulas로 표시만). sales=12개월 PUT+import+export. target=목표비율(%) 입력→환산금액·비율합 경고. 신규 GET /api/departments(list). 입력화면은 서버 page가 session.plantId 주입. 검증 verify-phase8a(8).
+- **커밋:** `feat: Phase 8 — cost·sales·target 입력 화면 + Import 미리보기 모달`
 
 ### Phase 9 — 화면 분석군 (M)
 - `trend`·`dept`·`paf`·`report` + 각 Export 버튼.

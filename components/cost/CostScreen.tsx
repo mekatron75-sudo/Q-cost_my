@@ -1,0 +1,263 @@
+/**
+ * components/cost/CostScreen.tsx  — 화면 cost(품질비용 입력) 인라인 편집 그리드 + Import
+ * 역할: 월별 원장 조회/신규추가/인라인수정/삭제(POST·PATCH·DELETE) + ImportZone→모달. 인건비·합계는 계산열(표시)
+ * 연결: /api/cost-entries(GET·POST)·[id](PATCH·DELETE)·import / /api/departments·/api/codes(드롭다운) / lib/calc/formulas(표시 계산)
+ * ✅할것: 저장=신규 POST + 수정 PATCH 일괄→재조회(새로고침 유지), 필수(부서·Code·발생일) 검증, 계산필드 전송 금지
+ * ⛔말것: 인건비/합계 저장 금지(GET 계산), localStorage·목업 금지
+ * 최근변경: 2026-07-15 Phase 8 최초 작성
+ */
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import ActionBar from "@/components/frame/ActionBar";
+import MonthPicker from "@/components/common/MonthPicker";
+import ImportModal from "@/components/cost/ImportModal";
+import { laborCost, entryTotal, type Category } from "@/lib/calc/formulas";
+
+interface Dept { id: string; name: string }
+interface Code { id: string; code: string; category: Category; name: string }
+interface EditRow {
+  key: string; id?: string; _new?: boolean; _dirty?: boolean;
+  deptId: string; codeId: string; occurredOn: string; detail: string;
+  hours: string; headcount: string; rate: string;
+  materialCost: string; outsourceCost: string; travelCost: string; feeCost: string; disposalCost: string; etcCost: string;
+}
+
+const COST_KEYS = ["materialCost", "outsourceCost", "travelCost", "feeCost", "disposalCost", "etcCost"] as const;
+const nOrNull = (s: string): number | null => (s.trim() === "" ? null : Number(s));
+const nCost = (s: string): number => (s.trim() === "" ? 0 : Number(s));
+const s = (v: number | null): string => (v === null || v === undefined ? "" : String(v));
+let keySeq = 0;
+const newKey = () => `k${++keySeq}`;
+
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error?.message ?? "요청 실패");
+  return j.data as T;
+}
+
+export default function CostScreen({ plantId }: { plantId: string }) {
+  const [depts, setDepts] = useState<Dept[]>([]);
+  const [codes, setCodes] = useState<Code[]>([]);
+  const [rows, setRows] = useState<EditRow[]>([]);
+  const [yearMonth, setYearMonth] = useState("2026-06");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const codeById = useMemo(() => new Map(codes.map((c) => [c.id, c])), [codes]);
+
+  const loadEntries = useCallback(async () => {
+    setErr(null);
+    try {
+      const d = await getJson<{ rows: ServerRow[] }>(`/api/cost-entries?plantId=${plantId}&yearMonth=${yearMonth}`);
+      setRows(d.rows.map(toEdit));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }, [plantId, yearMonth]);
+
+  useEffect(() => {
+    Promise.all([
+      getJson<{ departments: Dept[] }>("/api/departments"),
+      getJson<{ codes: Code[] }>("/api/codes"),
+    ])
+      .then(([dp, cd]) => { setDepts(dp.departments); setCodes(cd.codes); })
+      .catch((e) => setErr(String(e)));
+  }, []);
+  useEffect(() => { loadEntries(); }, [loadEntries]);
+
+  function patch(key: string, field: keyof EditRow, value: string) {
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, [field]: value, _dirty: !r._new } : r)));
+  }
+
+  function addRow() {
+    setRows((rs) => [
+      ...rs,
+      {
+        key: newKey(), _new: true,
+        deptId: depts[0]?.id ?? "", codeId: codes[0]?.id ?? "",
+        occurredOn: `${yearMonth}-01`, detail: "",
+        hours: "", headcount: "", rate: "",
+        materialCost: "", outsourceCost: "", travelCost: "", feeCost: "", disposalCost: "", etcCost: "",
+      },
+    ]);
+  }
+
+  async function removeRow(row: EditRow) {
+    if (row._new) { setRows((rs) => rs.filter((r) => r.key !== row.key)); return; }
+    if (!confirm("이 비용 건을 삭제할까요?")) return;
+    try {
+      const r = await fetch(`/api/cost-entries/${row.id}`, { method: "DELETE" });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error?.message);
+      setRows((rs) => rs.filter((r2) => r2.key !== row.key));
+      setMsg("삭제되었습니다");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function bodyOf(r: EditRow) {
+    return {
+      deptId: r.deptId, codeId: r.codeId, occurredOn: r.occurredOn, detail: r.detail,
+      hours: nOrNull(r.hours), headcount: nOrNull(r.headcount), rate: nOrNull(r.rate),
+      materialCost: nCost(r.materialCost), outsourceCost: nCost(r.outsourceCost), travelCost: nCost(r.travelCost),
+      feeCost: nCost(r.feeCost), disposalCost: nCost(r.disposalCost), etcCost: nCost(r.etcCost),
+    };
+  }
+
+  async function save() {
+    setBusy(true); setErr(null); setMsg(null);
+    const news = rows.filter((r) => r._new);
+    const edits = rows.filter((r) => !r._new && r._dirty && r.id);
+    const invalid = [...news, ...edits].find((r) => !r.deptId || !r.codeId || !/^\d{4}-\d{2}-\d{2}$/.test(r.occurredOn));
+    if (invalid) { setErr("부서·Code·발생일(YYYY-MM-DD)은 필수입니다"); setBusy(false); return; }
+    try {
+      for (const r of news) {
+        const res = await fetch("/api/cost-entries", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plantId, ...bodyOf(r) }),
+        });
+        const j = await res.json();
+        if (!j.ok) throw new Error(`신규 저장 실패: ${j.error?.message}`);
+      }
+      for (const r of edits) {
+        const res = await fetch(`/api/cost-entries/${r.id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyOf(r)),
+        });
+        const j = await res.json();
+        if (!j.ok) throw new Error(`수정 저장 실패: ${j.error?.message}`);
+      }
+      setMsg(`저장 완료 — 신규 ${news.length} · 수정 ${edits.length}`);
+      await loadEntries();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const dirtyCount = rows.filter((r) => r._new || r._dirty).length;
+
+  return (
+    <>
+      <ActionBar title="품질비용 입력" sub="입력 › cost · EDITOR" help="cost">
+        <MonthPicker value={yearMonth} onChange={setYearMonth} />
+        <button className="btn" onClick={() => setImporting(true)}>⬆ Import</button>
+        <a className="btn export" href={`/api/cost-entries/export?plantId=${plantId}&yearMonth=${yearMonth}`}>⬇ Export</a>
+        <button className="btn primary" onClick={save} disabled={busy || dirtyCount === 0}>
+          💾 저장{dirtyCount ? ` (${dirtyCount})` : ""}
+        </button>
+      </ActionBar>
+
+      <div style={{ padding: "12px 14px" }}>
+        <div className="import-zone" onClick={() => setImporting(true)} style={{ cursor: "pointer", marginTop: 0 }}>
+          ⬆ v7 엑셀을 Import하려면 클릭 — 미리보기 후 저장(멱등: 파일에 있는 월만 교체)
+        </div>
+
+        {(msg || err) && (
+          <div className={err ? "banner" : "note"} style={{ marginTop: 10, ...(err ? {} : { color: "var(--ok)", fontWeight: 700 }) }}>
+            {err ? `⚠ ${err}` : `✓ ${msg}`}
+          </div>
+        )}
+
+        <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "10px 0 8px" }}>
+          <button className="btn" onClick={addRow}>＋ 행 추가</button>
+          <span className="dim" style={{ fontSize: 12, marginLeft: "auto" }}>
+            {yearMonth} · {rows.length}건 · 합계 {rows.reduce((a, r) => a + rowTotal(r), 0).toLocaleString("ko-KR", { maximumFractionDigits: 3 })}천원
+          </span>
+        </div>
+
+        <div style={{ overflow: "auto", border: "1px solid var(--border)", borderRadius: 8 }}>
+          <table className="tbl" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+            <thead>
+              <tr>
+                {["", "발생일", "부서", "Code", "분류", "항목", "상세내용", "시간", "인원", "임률", "인건비", "자재", "외주", "출장", "수수료", "폐기", "기타", "합계"].map((h, i) => (
+                  <th key={i} style={th}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr><td colSpan={18} className="dim" style={{ padding: 16, textAlign: "center" }}>{yearMonth} 데이터가 없습니다. [＋ 행 추가] 또는 [Import]</td></tr>
+              ) : rows.map((r) => {
+                const code = codeById.get(r.codeId);
+                return (
+                  <tr key={r.key} style={r._new ? { background: "color-mix(in srgb, var(--ok) 8%, transparent)" } : r._dirty ? { background: "color-mix(in srgb, var(--amber) 10%, transparent)" } : undefined}>
+                    <td style={td}><button className="btn" style={miniBtn} onClick={() => removeRow(r)} title="삭제">✕</button></td>
+                    <td style={td}><input style={inp(96)} value={r.occurredOn} onChange={(e) => patch(r.key, "occurredOn", e.target.value)} placeholder="YYYY-MM-DD" /></td>
+                    <td style={td}>
+                      <select style={inp(78)} value={r.deptId} onChange={(e) => patch(r.key, "deptId", e.target.value)}>
+                        {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      </select>
+                    </td>
+                    <td style={td}>
+                      <select style={inp(150)} value={r.codeId} onChange={(e) => patch(r.key, "codeId", e.target.value)}>
+                        {codes.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+                      </select>
+                    </td>
+                    <td style={td}>{code && <span className={`badge b-${code.category.toLowerCase()}`}>{code.category}</span>}</td>
+                    <td style={{ ...td, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", color: "var(--dim)" }}>{code?.name}</td>
+                    <td style={td}><input style={inp(180)} value={r.detail} onChange={(e) => patch(r.key, "detail", e.target.value)} /></td>
+                    <td style={td}><input style={inpN} value={r.hours} onChange={(e) => patch(r.key, "hours", e.target.value)} /></td>
+                    <td style={td}><input style={inpN} value={r.headcount} onChange={(e) => patch(r.key, "headcount", e.target.value)} /></td>
+                    <td style={td}><input style={inpN} value={r.rate} onChange={(e) => patch(r.key, "rate", e.target.value)} /></td>
+                    <td style={{ ...td, ...calcCell }}>{fmt(laborCost(nOrNull(r.hours), nOrNull(r.headcount), nOrNull(r.rate)))}</td>
+                    {COST_KEYS.map((k) => (
+                      <td key={k} style={td}><input style={inpN} value={r[k]} onChange={(e) => patch(r.key, k, e.target.value)} /></td>
+                    ))}
+                    <td style={{ ...td, ...calcCell, fontWeight: 700 }}>{fmt(rowTotal(r))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="note">※ 인건비·합계는 계산열(입력·저장 안 함) — 저장 후 서버가 재계산해 표시합니다.</div>
+      </div>
+
+      {importing && (
+        <ImportModal
+          plantId={plantId}
+          onClose={() => setImporting(false)}
+          onImported={(n) => { setImporting(false); setMsg(`Import 완료 — ${n}건 저장`); loadEntries(); }}
+        />
+      )}
+    </>
+  );
+}
+
+interface ServerRow {
+  id: string; deptId: string; codeId: string; occurredOn: string; detail: string;
+  hours: number | null; headcount: number | null; rate: number | null;
+  materialCost: number; outsourceCost: number; travelCost: number; feeCost: number; disposalCost: number; etcCost: number;
+}
+function toEdit(r: ServerRow): EditRow {
+  return {
+    key: newKey(), id: r.id,
+    deptId: r.deptId, codeId: r.codeId, occurredOn: r.occurredOn, detail: r.detail,
+    hours: s(r.hours), headcount: s(r.headcount), rate: s(r.rate),
+    materialCost: s(r.materialCost), outsourceCost: s(r.outsourceCost), travelCost: s(r.travelCost),
+    feeCost: s(r.feeCost), disposalCost: s(r.disposalCost), etcCost: s(r.etcCost),
+  };
+}
+function rowTotal(r: EditRow): number {
+  return entryTotal({
+    category: "A",
+    hours: nOrNull(r.hours), headcount: nOrNull(r.headcount), rate: nOrNull(r.rate),
+    materialCost: nCost(r.materialCost), outsourceCost: nCost(r.outsourceCost), travelCost: nCost(r.travelCost),
+    feeCost: nCost(r.feeCost), disposalCost: nCost(r.disposalCost), etcCost: nCost(r.etcCost),
+  });
+}
+const fmt = (n: number) => (n ? n.toLocaleString("ko-KR", { maximumFractionDigits: 3 }) : "0");
+
+const th: React.CSSProperties = { position: "sticky", top: 0, zIndex: 2, background: "var(--surface2)", color: "var(--dim)", fontSize: 11, fontWeight: 700, padding: "4px 6px", border: "1px solid var(--border)", textAlign: "left" };
+const td: React.CSSProperties = { padding: "2px 5px", border: "1px solid var(--border)" };
+const calcCell: React.CSSProperties = { textAlign: "right", color: "var(--dim)", background: "var(--surface2)", fontVariantNumeric: "tabular-nums" };
+const inp = (w: number): React.CSSProperties => ({ width: w, background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 5, color: "var(--text)", fontSize: 12, padding: "3px 5px" });
+const inpN: React.CSSProperties = { ...inp(62), textAlign: "right" };
+const miniBtn: React.CSSProperties = { height: 22, padding: "0 7px", fontSize: 11 };
