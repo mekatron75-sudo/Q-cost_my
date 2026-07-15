@@ -7,6 +7,7 @@
  * ⛔말것: 세션값을 요청 바디에서 신뢰 금지(orgId는 항상 세션에서 주입), 여기에 목업 도메인 데이터 금지
  * 최근변경: 2026-07-15 Phase 0 최초 작성 — 고정 세션(orgId=seed org, role=ADMIN)
  */
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError } from "@/lib/errors";
 
@@ -48,12 +49,27 @@ export async function getSession(): Promise<Session> {
       orgId: org?.id ?? "seed-pending",
       plantId: org?.plants[0]?.id ?? null,
       deptId: null,
-      role: "ADMIN",
+      role: await debugRole(),
     };
   } catch {
     // 스키마 교체(Phase 1) 진행 중 등 조회 불가 시 안전 폴백
-    return { userId: null, orgId: "seed-pending", plantId: null, deptId: null, role: "ADMIN" };
+    return { userId: null, orgId: "seed-pending", plantId: null, deptId: null, role: await debugRole() };
   }
+}
+
+/**
+ * 고정세션 기본 역할 = ADMIN. 단, **개발 환경 한정**으로 헤더 x-qcost-debug-role 로 역할을 낮춰
+ * 역할 가드(403)를 실측 검증할 수 있게 한다. Phase 11에서 NextAuth 도입 시 이 함수는 제거된다.
+ */
+async function debugRole(): Promise<Role> {
+  if (process.env.NODE_ENV === "production") return "ADMIN";
+  try {
+    const dbg = (await headers()).get("x-qcost-debug-role");
+    if (dbg && dbg in ROLE_RANK) return dbg as Role;
+  } catch {
+    /* headers() 불가 컨텍스트 — 기본 ADMIN */
+  }
+  return "ADMIN";
 }
 
 /** 세션 역할이 최소 역할 이상인지. API 라우트에서 쓰기 전 가드. */

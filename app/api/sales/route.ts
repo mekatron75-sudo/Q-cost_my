@@ -12,18 +12,9 @@ import { getSession, requireRole } from "@/lib/session";
 import { assertMonthOpen, assertPlantInOrg, audit } from "@/lib/db/tenant";
 import { prisma } from "@/lib/prisma";
 import { SalesPut } from "@/lib/zod/sales";
-import { buildSalesYear } from "@/lib/serialize/sales";
+import { loadSalesYear } from "@/lib/query/sales";
 
 const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
-
-/** 연도 매출 조회 → 12개월 배열(누적·전월대비 포함). */
-export async function loadSalesYear(orgId: string, plantId: string, year: number) {
-  const rows = await prisma.monthlySales.findMany({
-    where: { orgId, plantId, year },
-    select: { month: true, amount: true },
-  });
-  return buildSalesYear(rows.map((r) => ({ month: r.month, amount: Number(r.amount) })));
-}
 
 export const GET = handle(async (req) => {
   const session = await getSession();

@@ -51,6 +51,14 @@ export interface ParsedCode {
   ownerDept: string | null;
 }
 
+export interface ParsedRate {
+  group: "S" | "CONTAINER"; // 기준(S1~S13) | 공정별 용기단가(S10-x)
+  code: string; // S1…S13, S10-1…
+  name: string; // C열 구분/품목
+  value: number | null; // D열 적용값("右記 참조" 등 비숫자 → null)
+  note: string | null; // E내용/F비고 병합
+}
+
 export interface ParseWarning {
   sheet: string;
   row: number;
@@ -68,6 +76,7 @@ export interface WorkbookParse {
   entries: ParsedCostEntry[];
   sales: ParsedSales[];
   codes: ParsedCode[];
+  rates: ParsedRate[];
   warnings: ParseWarning[];
   rejected: ParseReject[];
 }
@@ -259,17 +268,44 @@ function parseCodes(ws: XLSX.WorkSheet, out: WorkbookParse): void {
   }
 }
 
+// ── 임률_단가표(참조) → RateItem (기밀) ──────────────────────
+// S블록(S1~S13)·공정별 용기단가(S10-x)를 B열 Code 정규식으로 일반 스캔(ERD_실데이터연계 §5).
+const RATE_CODE_RE = /^S\d+(-\d+)?$/;
+
+function parseRates(ws: XLSX.WorkSheet, out: WorkbookParse): void {
+  const ref = ws["!ref"];
+  if (!ref) return;
+  const range = XLSX.utils.decode_range(ref);
+  const seen = new Set<string>();
+  for (let r = range.s.r + 1; r <= range.e.r + 1; r++) {
+    const code = str(cell(ws, "B", r));
+    if (!RATE_CODE_RE.test(code) || seen.has(code)) continue;
+    seen.add(code);
+    const name = str(cell(ws, "C", r));
+    const value = num(cell(ws, "D", r)); // "右記 참조" 등 비숫자 → null
+    const note = [str(cell(ws, "E", r)), str(cell(ws, "F", r))].filter(Boolean).join(" / ") || null;
+    out.rates.push({
+      group: code.includes("-") ? "CONTAINER" : "S",
+      code,
+      name,
+      value,
+      note,
+    });
+  }
+}
+
 /** v7 워크북 전체 파싱. buf = xlsx 바이트(경로 아닌 바이트 — Windows 한글경로 이슈 회피). */
 export function parseWorkbook(buf: ArrayBuffer | Uint8Array): WorkbookParse {
   const wb = XLSX.read(buf, { cellDates: true });
-  const out: WorkbookParse = { entries: [], sales: [], codes: [], warnings: [], rejected: [] };
+  const out: WorkbookParse = { entries: [], sales: [], codes: [], rates: [], warnings: [], rejected: [] };
 
   for (const name of wb.SheetNames) {
     const ws = wb.Sheets[name];
     if (name === "매출_입력") parseSales(ws, out);
     else if (name === "체계(참조)") parseCodes(ws, out);
+    else if (name === "임률_단가표(참조)") parseRates(ws, out);
     else if (DEPT_SHEET_RE.test(name)) parseCostSheet(ws, name, out);
-    // DASHBOARD·월별추이·임률_단가표(참조)·월별선택 → Import 안 함(계산·별도 처리)
+    // DASHBOARD·월별추이·월별선택 → Import 안 함(계산·별도 처리)
   }
   return out;
 }

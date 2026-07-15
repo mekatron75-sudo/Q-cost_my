@@ -94,4 +94,17 @@ d(`v7 파서 실측 검증 [${xlsx ?? "픽스처 없음 — skip"}]`, () => {
     expect(parsed.sales.length).toBeGreaterThanOrEqual(6);
     expect(cumulativeSales(parsed.sales, 6)).toBeCloseTo(8_210_600, 2);
   });
+
+  it("임률_단가표 → S1~S13 + 공정별 용기단가, 실측 기준값(S6 23·S7 27·S13 0.0025)", () => {
+    const g = (c: string) => parsed.rates.find((r) => r.code === c);
+    expect(g("S6")?.value).toBe(23); // 기술직 임률
+    expect(g("S7")?.value).toBe(27); // 관리직 임률
+    expect(g("S13")?.value).toBeCloseTo(0.0025, 6); // 재고 유지율
+    expect(g("S9")?.value).toBeNull(); // "右記 참조" → null
+    expect(g("S6")?.group).toBe("S");
+    expect(g("S10-1")?.group).toBe("CONTAINER"); // 공정별 용기단가
+    expect(g("S10-1")?.value).toBeGreaterThan(0);
+    // S1~S13 전부 존재
+    for (let i = 1; i <= 13; i++) expect(g(`S${i}`), `S${i}`).toBeTruthy();
+  });
 });

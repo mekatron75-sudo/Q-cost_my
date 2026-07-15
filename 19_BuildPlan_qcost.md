@@ -27,7 +27,7 @@
 | 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·excel + 실측검증(26,236.435) | M | ✅ 2a(formulas 16) + 2b(excel 파서 13) = 29테스트. agg는 Phase 6로 |
 | 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ✅ frame·13라우트·spay테마3종·피커. 테마지속=쿠키(Setting 테이블 부재→DB저장 후속) |
 | 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ✅ 4a CRUD+가드+감사 / 4b import(멱등:공장+파일월 교체)·export. 실측 Import→26,236.435·재Import 멱등·Export 왕복 15검증 |
-| 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ☐ |
+| 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ✅ 5a sales·targets(매출 누적 8,210,600·비율경고) / 5b codes·rates(임률파서·VIEWER 403). 실측 12+18검증 |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
 | 7 ★ | 화면-home 대시보드 | 인터랙티브 차트·드릴다운·KPI 3종 | L | ☐ |
 | 8 | 화면-입력군 | cost(Import매핑모달)·sales·target | L | ☐ |
@@ -68,8 +68,9 @@
 
 ### Phase 5 — API-B: 매출·목표·마스터 (M)
 - `/api/sales`(누적·전월대비)·`/targets`(비율합≠1% 경고)·`/codes`·`/rates`(MANAGER·기밀)·각 import.
-- **DoD:** 매출 import→누적 검증, VIEWER의 rates 403.
-- **커밋:** `feat: sales·target·code·rate API`
+- **DoD:** 매출 import→누적 검증, VIEWER의 rates 403. ✅ 달성(매출 누적 8,210,600 / VIEWER·EDITOR rates 403, lookup은 EDITOR 값만).
+- **구현 메모:** 5a=sales(GET누적·전월대비/PUT·import·export)·targets(GET환산금액·PUT비율합경고). 5b=codes(GET/CRUD/409/import 명칭갱신)·rates(GET MANAGER기밀/PUT·import ADMIN/lookup EDITOR값만). 임률파서 `lib/excel.parseRates`(S1~13+용기단가 S10-x, 실측 37건). **역할 가드 실측용 개발전용 헤더 `x-qcost-debug-role`**(getSession, NODE_ENV≠production 한정 — Phase 11 실인증 시 제거). 실측 `verify-phase5a.mjs`(12)·`verify-phase5b.mjs`(18).
+- **커밋:** 5a `feat: Phase 5a — sales·targets API` / 5b `feat: Phase 5b — codes·rates API·임률파서`
 
 ### Phase 6 — API-C: 대시보드·분석 계산 (M)
 - `/api/dashboard`(DASHBOARD 1:1)·`/trend`·`/analytics/dept`·`/analytics/paf`·`/report/monthly(+export)`. 전부 GET 계산.

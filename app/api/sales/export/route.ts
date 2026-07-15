@@ -10,7 +10,7 @@ import * as XLSX from "xlsx";
 import { fail } from "@/lib/http";
 import { ValidationError } from "@/lib/errors";
 import { getSession, requireRole } from "@/lib/session";
-import { loadSalesYear } from "@/app/api/sales/route";
+import { loadSalesYear } from "@/lib/query/sales";
 
 export async function GET(req: Request) {
   try {
