@@ -44,11 +44,11 @@ qcost-app/
 | dept | 부서별 분석 | E | /api/analytics/dept | (계산) | VIEWER | ✅ app/(main)/dept/page.tsx · /api/analytics/dept(+export) |
 | paf | PAF 구조 분석 | E | /api/analytics/paf | (계산) | VIEWER | ✅ app/(main)/paf/page.tsx · /api/analytics/paf(+export) |
 | report | 월간 리포트 | E | /api/report/monthly(+export) | (계산) | MANAGER | ✅ app/(main)/report/page.tsx · /api/report/monthly(+export) |
-| code | Q-cost 체계 | B | /api/codes | QcostCode | VIEWER(쓰기 ADMIN) | |
-| rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | |
-| close | 월마감 | B | /api/close | MonthClose | MANAGER | |
-| org | 조직 관리 | B | /api/plants·/api/departments | Plant·Department | ADMIN | |
-| user | 사용자·권한 | B | /api/users | User | ADMIN | |
+| code | Q-cost 체계 | B | /api/codes | QcostCode | VIEWER(쓰기 ADMIN) | ✅ app/(main)/code/page.tsx · components/master/CodeScreen.tsx · /api/codes(+[id]·import) |
+| rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | ✅ app/(main)/rate/page.tsx · components/master/RateScreen.tsx · /api/rates(+import·lookup) |
+| close | 월마감 | B | /api/close | MonthClose | MANAGER | ✅ app/(main)/close/page.tsx · components/ops/CloseScreen.tsx · /api/close(+[yearMonth]) |
+| org | 조직 관리 | B | /api/plants·/api/departments | Plant·Department | ADMIN | ✅ app/(main)/org/page.tsx · components/ops/OrgScreen.tsx · /api/plants(+[id])·/api/departments(+[id]) |
+| user | 사용자·권한 | B | /api/users | User | ADMIN | ✅ app/(main)/user/page.tsx · components/ops/UserScreen.tsx · /api/users(+[id], GET·PATCH만) |
 
 유형: A=대시보드, B=목록+인라인편집, E=분석/리포트(READ 전용) — wireframe정의서 §2.
 
@@ -73,12 +73,20 @@ qcost-app/
 | 6 | dashboard·trend·dept·paf·report 계산 API (GET) | ✅ 완료 |
 | 7 | home 인터랙티브 대시보드 (Chart.js·드릴다운) | ✅ 완료 |
 | 8 | cost·sales·target 입력 화면 + Import 미리보기 모달 | ✅ 완료 |
-| 9 | trend·dept·paf·report 화면 + Export | ✅ **완료** |
+| 9 | trend·dept·paf·report 화면 + Export | ✅ 완료 |
+| 10 | code·rate·close·org·user 마스터/운영 API + 화면 | ✅ **완료** |
 
 **Phase 9 검증 결과 (2026-07-16, `scripts/verify-phase9.mjs` 12 pass / 0 fail):**
 - SSR 4화면(trend·dept·paf·report) 200 · 각 계산 API·Export(xlsx) 정상
 - 실측 일치: 금월 Q-cost 9,590 · 누적 26,236.435 · 예방+평가 14,678.284 · 실패 11,558.151
 - build ✅ · tsc --noEmit ✅ · 단위 테스트 69/69 ✅
 
+**Phase 10 완료 (2026-07-16) — 마스터/운영군 5화면:**
+- **10a (커밋 389c8f4)**: code·rate 마스터 화면 — `scripts/verify-phase10a.mjs` **15 pass / 0 fail** (CRUD·권한게이팅·409·rate 왕복 무오염)
+- **10b (커밋 25a62aa)**: close·org·user API·화면 + 마감 423/재오픈 — `scripts/verify-phase10.mjs` **32 pass / 0 fail** (월마감 423·사유 재오픈·재저장, plant/dept 참조 409, user 역할·부서·활성 PATCH, departments GET 회귀없음)
+- tsc --noEmit ✅ · 단위 테스트 69/69 ✅ · Next.js build ✅
+- **Phase 11로 이관**: 사용자 생성·초대·비밀번호 / bcrypt / NextAuth·실제 로그인 / 실세션 기반 권한 강제(현재 고정세션+개발헤더)
+- **Rate Export**: 현재 API 명세에 엔드포인트 없음 — 별도 요구사항 및 API 명세 확정 후 후속 단계에서 진행(Phase 11 확정 범위 아님)
+
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가.*
