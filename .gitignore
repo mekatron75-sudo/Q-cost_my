@@ -26,3 +26,6 @@ data/*.xls
 .claude/settings.local.json
 
 # scripts (dev 유틸 — 픽스처 인스펙션 등)
+
+# 생성물(미리보기 스냅샷 뷰어 — scripts/gen-preview.mjs로 재생성)
+preview_*.html
