@@ -1,30 +1,14 @@
 /**
  * app/(main)/code/page.tsx  — 화면 code(Q-cost 체계)
- * 역할: Phase 3 골격. 주 API /api/codes. 조회 VIEWER / 쓰기 ADMIN. 표준 34코드 + 체계(참조) Import는 Phase 10
- * 연결: ActionBar / ComingSoon / 13_ProjectMap(code=VIEWER, 쓰기 ADMIN)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 세션 role을 조회해 코드 CRUD 그리드(CodeScreen, client)에 주입. 조회 VIEWER / 쓰기 ADMIN
+ * 연결: lib/session(role) / components/master/CodeScreen / 13_ProjectMap(code=VIEWER, 쓰기 ADMIN)
+ * ✅할것: 얇은 서버 래퍼(role 주입), 목업·계산 재구현 금지
+ * 최근변경: 2026-07-16 Phase 10a — 골격(ComingSoon) → CRUD 화면 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
+import { getSession } from "@/lib/session";
+import CodeScreen from "@/components/master/CodeScreen";
 
-export default function CodePage() {
-  return (
-    <>
-      <ActionBar title="Q-cost 체계" sub="마스터 › code · 쓰기 ADMIN" help="code">
-        <button className="btn" disabled>
-          ⬆ Import
-        </button>
-        <button className="btn primary" disabled>
-          💾 저장
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="code"
-        phase="Phase 10"
-        role="VIEWER"
-        api="/api/codes"
-        note="표준 34코드(A1~11·P1~9·IF1~8·EF1~6) · 체계(참조) 시트 Import 시 name/정의 갱신."
-      />
-    </>
-  );
+export default async function CodePage() {
+  const session = await getSession();
+  return <CodeScreen role={session.role} />;
 }
