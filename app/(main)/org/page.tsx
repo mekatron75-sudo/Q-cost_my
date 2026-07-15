@@ -1,27 +1,14 @@
 /**
  * app/(main)/org/page.tsx  — 화면 org(조직 관리)
- * 역할: Phase 3 골격. 주 API /api/plants·/api/departments. ADMIN. 공장·부서 CRUD는 Phase 10
- * 연결: ActionBar / ComingSoon / 13_ProjectMap(org=ADMIN)
- * 최근변경: 2026-07-15 Phase 3 골격 생성
+ * 역할: 세션 role을 조회해 공장·부서 관리 화면(OrgScreen, client)에 주입. 조회 VIEWER / 쓰기 ADMIN
+ * 연결: lib/session(role) / components/ops/OrgScreen / 13_ProjectMap(org=ADMIN)
+ * ✅할것: 얇은 서버 래퍼(role 주입) — 권한 판정은 서버 API가 정본
+ * 최근변경: 2026-07-16 Phase 10b — 골격(ComingSoon) → 조직 관리 화면 이식
  */
-import ActionBar from "@/components/frame/ActionBar";
-import ComingSoon from "@/components/frame/ComingSoon";
+import { getSession } from "@/lib/session";
+import OrgScreen from "@/components/ops/OrgScreen";
 
-export default function OrgPage() {
-  return (
-    <>
-      <ActionBar title="조직 관리" sub="운영 › org · ADMIN" help="org">
-        <button className="btn primary" disabled>
-          💾 저장
-        </button>
-      </ActionBar>
-      <ComingSoon
-        screen="org"
-        phase="Phase 10"
-        role="ADMIN"
-        api="/api/plants · /api/departments"
-        note="공장(Plant)·부서(Department) 관리 · 부서명은 CostEntry Import 조회 키."
-      />
-    </>
-  );
+export default async function OrgPage() {
+  const session = await getSession();
+  return <OrgScreen role={session.role} />;
 }
