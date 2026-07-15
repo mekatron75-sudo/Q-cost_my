@@ -24,3 +24,5 @@ data/*.xls
 
 # temp
 .claude/settings.local.json
+
+# scripts (dev 유틸 — 픽스처 인스펙션 등)

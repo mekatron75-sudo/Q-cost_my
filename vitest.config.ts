@@ -1,10 +1,10 @@
 /**
  * vitest.config.ts
- * 역할: Vitest 테스트 설정 (@ 경로 별칭, node 환경)
- * 연결: __tests__/*.test.ts
- * ✅할것: 통합 테스트는 DATABASE_URL 필요(.env 로드)
- * ⛔말것: 테스트에서 목업 집계값 하드코딩 금지(실측치 상수는 검증 기준이므로 허용)
- * 최근변경: 2026-07-11 최초 작성
+ * 역할: Vitest 설정 (@ 경로 별칭, node 환경). Phase 2 순수 계산·파서 테스트용.
+ * 연결: tests/*.test.ts (계산: formulas / 파서: excel-v7)
+ * ✅할것: _legacy 제외. 실측치 상수는 검증 기준이므로 테스트에 명시 허용(목업 집계값 하드코딩과 구분)
+ * ⛔말것: 계산 로직을 테스트에 복제 금지(엔진 함수를 호출해 검증)
+ * 최근변경: 2026-07-15 Phase 2 — 레거시 global-setup/kpi_board_test 제거, _legacy 제외. (DB 통합 셋업은 Phase 4에서 추가)
  */
 import { defineConfig } from "vitest/config";
 import path from "node:path";
@@ -13,13 +13,7 @@ export default defineConfig({
   test: {
     environment: "node",
     testTimeout: 30000,
-    // 통합 테스트는 kpi_board_test DB 공유 → 파일 간 직렬 실행
-    fileParallelism: false,
-    globalSetup: "./__tests__/global-setup.ts",
-    env: {
-      DATABASE_URL:
-        "postgresql://postgres:postgres@localhost:5432/kpi_board_test?schema=public",
-    },
+    exclude: ["**/node_modules/**", "**/dist/**", "_legacy/**"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname) },
