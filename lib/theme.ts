@@ -1,70 +1,86 @@
 /**
  * lib/theme.ts
- * 역할: 테마 3종 정의 SSoT — 디자인규칙.md 표와 동일. 차트 팔레트 포함
- * 연결: styles/globals.css(CSS 변수와 값 일치 유지), ChartCard(차트 팔레트), ActionBar(테마 선택)
- * ✅할것: 색 변경 시 globals.css와 이 파일 동시 갱신
- * ⛔말것: 컴포넌트에 HEX 직접 사용 금지(CSS 변수 또는 이 팔레트만)
- * 최근변경: 2026-07-11 최초 작성
+ * 역할: 테마 3종(spay-dark/light/mint) SSoT — 기획화면_qcost_v7 CSS변수와 동일. 쿠키 키·차트 팔레트 포함
+ * 연결: styles/globals.css(변수값 일치 유지) / components/frame/ThemeSwitch(전환·쿠키) / app/layout.tsx(SSR data-theme)
+ * ✅할것: 색 변경 시 globals.css와 이 파일 동시 갱신 / 차트는 THEME_COLORS.palette·category만 사용
+ * ⛔말것: 컴포넌트에 HEX 직접 사용 금지, localStorage 저장 금지(테마 지속은 쿠키 THEME_COOKIE)
+ * 최근변경: 2026-07-15 Phase 3 — 레거시 blue/emerald/light → Q-cost spay-dark/light/mint 교체
  */
 
-export const THEMES = ["blue", "emerald", "light"] as const;
+export const THEMES = ["spay-dark", "spay-light", "spay-mint"] as const;
 export type ThemeName = (typeof THEMES)[number];
 
+export const DEFAULT_THEME: ThemeName = "spay-dark";
+
+/** SSR에서 data-theme를 세팅하기 위해 읽는 쿠키(app/layout.tsx). localStorage 대체. */
+export const THEME_COOKIE = "qcost-theme";
+
 export const THEME_LABELS: Record<ThemeName, string> = {
-  blue: "삼성페이 블루",
-  emerald: "에메랄드 나이트",
-  light: "클래식 라이트",
+  "spay-dark": "🎨 삼성페이 Dark",
+  "spay-light": "🎨 삼성페이 Light",
+  "spay-mint": "🎨 삼성페이 Mint",
 };
 
 interface ThemeColors {
   bg: string;
-  card: string;
-  line: string;
+  surface: string;
+  border: string;
   text: string;
   dim: string;
-  blue: string; // 포인트1·메인
-  green: string; // 포인트2·보조
-  red: string; // 경고/하락
-  /** 차트 시리즈 팔레트 (도넛·막대 다색) */
+  accent: string;
+  amber: string;
+  danger: string;
+  ok: string;
+  /** PAF 카테고리 색(A/P/IF/EF) — 테마 무관 고정 */
+  category: { A: string; P: string; IF: string; EF: string };
+  /** 다색 시리즈 팔레트(막대·도넛) */
   palette: string[];
 }
 
+const CATEGORY = { A: "#1e6fff", P: "#2dd4a7", IF: "#ffc542", EF: "#ff5a5f" } as const;
+
 export const THEME_COLORS: Record<ThemeName, ThemeColors> = {
-  blue: {
-    bg: "#0B0E14",
-    card: "#161B26",
-    line: "#232A38",
-    text: "#E6EAF2",
-    dim: "#8A93A6",
-    blue: "#1E6FFF",
-    green: "#2DD4A7",
-    red: "#FF5A5F",
-    palette: ["#1E6FFF", "#2DD4A7", "#8B5CF6", "#F59E0B", "#EC4899", "#38BDF8"],
+  "spay-dark": {
+    bg: "#0b0e14",
+    surface: "#161b26",
+    border: "#232a38",
+    text: "#e6eaf2",
+    dim: "#8a93a6",
+    accent: "#1e6fff",
+    amber: "#ffc542",
+    danger: "#ff5a5f",
+    ok: "#2dd4a7",
+    category: { ...CATEGORY },
+    palette: ["#1e6fff", "#2dd4a7", "#ffc542", "#ff5a5f", "#8b5cf6", "#38bdf8"],
   },
-  emerald: {
-    bg: "#07120E",
-    card: "#0F1D18",
-    line: "#1E332B",
-    text: "#E4F2EC",
-    dim: "#7FA396",
-    blue: "#10B981",
-    green: "#FFB454",
-    red: "#F87171",
-    palette: ["#10B981", "#FFB454", "#34D399", "#A3E635", "#22D3EE", "#FB923C"],
+  "spay-light": {
+    bg: "#f4f6fa",
+    surface: "#ffffff",
+    border: "#d8dfec",
+    text: "#1a2233",
+    dim: "#66708a",
+    accent: "#1e6fff",
+    amber: "#d98e06",
+    danger: "#e5484d",
+    ok: "#0fa97f",
+    category: { ...CATEGORY },
+    palette: ["#1e6fff", "#0fa97f", "#d98e06", "#e5484d", "#7c3aed", "#0284c7"],
   },
-  light: {
-    bg: "#F3F5F9",
-    card: "#FFFFFF",
-    line: "#DCE1EA",
-    text: "#1B2430",
-    dim: "#66707F",
-    blue: "#1E6FFF",
-    green: "#0FA97F",
-    red: "#E5484D",
-    palette: ["#1E6FFF", "#0FA97F", "#7C3AED", "#D97706", "#DB2777", "#0284C7"],
+  "spay-mint": {
+    bg: "#0a1210",
+    surface: "#131d1a",
+    border: "#24352f",
+    text: "#e4f2ec",
+    dim: "#8fa69c",
+    accent: "#2dd4a7",
+    amber: "#ffc542",
+    danger: "#ff5a5f",
+    ok: "#2dd4a7",
+    category: { ...CATEGORY },
+    palette: ["#2dd4a7", "#5ce7c1", "#ffc542", "#ff5a5f", "#a3e635", "#22d3ee"],
   },
 };
 
-export function isThemeName(v: string): v is ThemeName {
-  return (THEMES as readonly string[]).includes(v);
+export function isThemeName(v: string | undefined | null): v is ThemeName {
+  return !!v && (THEMES as readonly string[]).includes(v);
 }

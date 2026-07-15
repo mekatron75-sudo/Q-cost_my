@@ -1,97 +1,208 @@
 /*
  * styles/globals.css
- * 역할: 전역 스타일 — CSS 변수 테마 3종(디자인규칙.md 표 그대로) + 레이아웃 7규칙 + 엑셀형 테이블
- * 연결: app/layout.tsx에서 import. lib/theme.ts THEME_COLORS와 값 동일 유지
- * ✅할것: 색은 반드시 CSS 변수로만 사용(테마 전환 전제)
- * ⛔말것: 컴포넌트에 HEX 직접 사용 금지, body 스크롤 금지(내부 스크롤만)
- * 최근변경: 2026-07-11 최초 작성
+ * 역할: 전역 스타일 — 테마 3종(spay-dark/light/mint, 기획화면_qcost_v7 CSS변수 정본) + 레이아웃 프레임 + 공통 프리미티브
+ * 연결: app/layout.tsx(import) / lib/theme.ts(THEME_COLORS와 값 동일 유지) / components/frame·common
+ * ✅할것: 색은 CSS 변수로만 사용(테마 전환 전제), 변수명·값은 v7 §<style>와 동기화
+ * ⛔말것: 컴포넌트에 HEX 직접 사용 금지, body 스크롤 금지(.app-main 내부 스크롤만)
+ * 최근변경: 2026-07-15 Phase 3 — 레거시 blue/emerald/light를 Q-cost v7 spay-dark/light/mint로 전면 교체
  */
 @import "tailwindcss";
 
-/* ── 테마 3종 (① 삼성페이 블루=기본) ─────────────────────── */
-:root {
+/* ── 테마 3종 (기획화면_qcost_v7 정본 그대로) ───────────────────────── */
+:root,
+[data-theme="spay-dark"] {
   --bg: #0b0e14;
-  --card: #161b26;
-  --line: #232a38;
+  --surface: #161b26;
+  --surface2: #1d2432;
+  --surface3: #242d3e;
+  --border: #232a38;
   --text: #e6eaf2;
   --dim: #8a93a6;
-  --blue: #1e6fff;
-  --green: #2dd4a7;
-  --red: #ff5a5f;
+  --faint: #5e6678;
+  --accent: #1e6fff;
+  --accent-strong: #4c8dff;
+  --accent-soft: rgba(30, 111, 255, 0.16);
+  --amber: #ffc542;
+  --amber-soft: rgba(255, 197, 66, 0.14);
+  --danger: #ff5a5f;
+  --danger-soft: rgba(255, 90, 95, 0.14);
+  --ok: #2dd4a7;
+  --btn-txt: #ffffff;
+  --radius: 14px;
+  --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
-html[data-theme="emerald"] {
-  --bg: #07120e;
-  --card: #0f1d18;
-  --line: #1e332b;
+[data-theme="spay-light"] {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface2: #edf1f8;
+  --surface3: #e2e9f5;
+  --border: #d8dfec;
+  --text: #1a2233;
+  --dim: #66708a;
+  --faint: #98a1b5;
+  --accent: #1e6fff;
+  --accent-strong: #0f5be0;
+  --accent-soft: rgba(30, 111, 255, 0.1);
+  --amber: #d98e06;
+  --amber-soft: rgba(217, 142, 6, 0.12);
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.1);
+  --ok: #0fa97f;
+  --btn-txt: #ffffff;
+  --radius: 14px;
+  --card-shadow: 0 6px 16px rgba(23, 43, 99, 0.08);
+}
+[data-theme="spay-mint"] {
+  --bg: #0a1210;
+  --surface: #131d1a;
+  --surface2: #1a2823;
+  --surface3: #22332c;
+  --border: #24352f;
   --text: #e4f2ec;
-  --dim: #7fa396;
-  --blue: #10b981;
-  --green: #ffb454;
-  --red: #f87171;
-}
-html[data-theme="light"] {
-  --bg: #f3f5f9;
-  --card: #ffffff;
-  --line: #dce1ea;
-  --text: #1b2430;
-  --dim: #66707f;
-  --blue: #1e6fff;
-  --green: #0fa97f;
-  --red: #e5484d;
+  --dim: #8fa69c;
+  --faint: #5e7269;
+  --accent: #2dd4a7;
+  --accent-strong: #5ce7c1;
+  --accent-soft: rgba(45, 212, 167, 0.16);
+  --amber: #ffc542;
+  --amber-soft: rgba(255, 197, 66, 0.14);
+  --danger: #ff5a5f;
+  --danger-soft: rgba(255, 90, 95, 0.14);
+  --ok: #2dd4a7;
+  --btn-txt: #06231c;
+  --radius: 14px;
+  --card-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
 }
 
-/* ── 레이아웃 7규칙: ① 화면 꽉 차게 + body 내부 스크롤만 ── */
+/* PAF 카테고리 색(A/P/IF/EF) — 테마 무관 고정(범례 일관성) */
+:root {
+  --cat-a: #1e6fff;
+  --cat-a-soft: rgba(30, 111, 255, 0.16);
+  --cat-p: #2dd4a7;
+  --cat-p-soft: rgba(45, 212, 167, 0.16);
+  --cat-if: #ffc542;
+  --cat-if-soft: rgba(255, 197, 66, 0.15);
+  --cat-ef: #ff5a5f;
+  --cat-ef-soft: rgba(255, 90, 95, 0.15);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── 레이아웃 7규칙 ①: 화면 꽉 차게 + body 내부 스크롤만 ── */
 html,
 body {
   height: 100%;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  font-family: "Pretendard", system-ui, sans-serif;
   font-size: 13px; /* ⑦ 정보 밀도 */
 }
 
-/* 프레임: ③ 상단 52px / ② 사이드바 220px 고정 */
+/* ── 프레임: 상단 44px / 사이드바 200px 고정(v7) ── */
 .app-frame {
   display: grid;
-  grid-template-rows: 52px 1fr;
-  grid-template-columns: 220px 1fr;
+  grid-template-rows: 44px 1fr;
+  grid-template-columns: 200px 1fr;
   grid-template-areas:
     "topbar topbar"
     "sidebar main";
   height: 100vh;
 }
+
+/* ── 상단 메뉴바 ── */
 .app-topbar {
   grid-area: topbar;
-  border-bottom: 1px solid var(--line);
-  background: var(--card);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
 }
-.app-sidebar {
-  grid-area: sidebar;
-  border-right: 1px solid var(--line);
-  background: var(--card);
-  overflow-y: auto;
-}
-.app-main {
-  grid-area: main;
-  overflow-y: auto; /* 콘텐츠 내부 스크롤 */
-  padding: 14px 16px;
+.logo {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--accent-strong);
 }
 
-/* ── 카드 (radius 14, 테두리 1px, 그림자) ── */
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+/* ── 사이드바 ── */
+.app-sidebar {
+  grid-area: sidebar;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-bottom: 12px;
 }
-html[data-theme="light"] .card {
-  box-shadow: 0 2px 10px rgba(27, 36, 48, 0.08);
+.side-group {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--faint);
+  letter-spacing: 0.08em;
+  padding: 10px 14px 4px;
+  text-transform: uppercase;
 }
-.card-title {
-  font-size: 14.5px;
-  font-weight: 600;
-  padding: 10px 14px 0;
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--dim);
+  cursor: pointer;
+  border-right: 2px solid transparent;
+}
+.side-item:hover {
+  background: var(--surface3);
+  color: var(--text);
+}
+.side-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-right-color: var(--accent);
+  font-weight: 700;
+}
+
+/* ── 콘텐츠(내부 스크롤) ── */
+.app-main {
+  grid-area: main;
+  overflow-y: auto;
+  padding-bottom: 30px;
+}
+
+/* ── 액션바 (레이아웃 7규칙 ④): 콘텐츠 상단 sticky ── */
+.actionbar {
+  height: 42px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.crumb {
+  font-size: 15px;
+  font-weight: 800;
+}
+.crumb small {
+  font-weight: 400;
+  color: var(--faint);
+  font-size: 11px;
+  margin-left: 8px;
+}
+.ab-right {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 /* ── 버튼 ── */
@@ -99,178 +210,143 @@ html[data-theme="light"] .card {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  border: 1px solid var(--line);
-  background: var(--card);
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
   color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 .btn:hover {
-  border-color: var(--dim);
+  background: var(--surface3);
 }
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
-.btn-primary {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff;
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--btn-txt);
 }
-.btn-primary:hover {
-  filter: brightness(1.1);
-  border-color: var(--blue);
+.btn.primary:hover {
+  background: var(--accent-strong);
 }
-.btn-export {
-  background: color-mix(in srgb, var(--green) 18%, transparent);
-  border-color: color-mix(in srgb, var(--green) 45%, transparent);
-  color: var(--green);
-}
-.btn-danger {
-  background: color-mix(in srgb, var(--red) 15%, transparent);
-  border-color: color-mix(in srgb, var(--red) 45%, transparent);
-  color: var(--red);
+.btn.export {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
 }
 
-/* ── 배지 (pill) ── */
-.badge {
-  border-radius: 20px;
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.badge-active {
-  background: color-mix(in srgb, var(--green) 16%, transparent);
-  color: var(--green);
-}
-.badge-wait {
-  background: color-mix(in srgb, var(--dim) 18%, transparent);
-  color: var(--dim);
-}
-
-/* ── ⑤⑥ 엑셀형 컴팩트 테이블: sticky 헤더·격자선·패딩 3×8 ── */
-.tbl-wrap {
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.tbl {
-  border-collapse: separate;
-  border-spacing: 0;
-  width: max-content;
-  min-width: 100%;
+/* ── 셀렉트(피커) ── */
+.pick {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  height: 26px;
+  padding: 0 8px;
   font-size: 12px;
 }
-.tbl th,
-.tbl td {
-  padding: 3px 8px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-  text-align: left;
-}
-.tbl th:last-child,
-.tbl td:last-child {
-  border-right: none;
-}
-.tbl thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--card);
-  font-weight: 600;
-  color: var(--dim);
-  user-select: none;
-}
-.tbl tbody tr:hover td {
-  background: color-mix(in srgb, var(--blue) 8%, transparent);
-}
-.tbl .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.pick:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
-/* ── KPI 숫자 ── */
-.kpi-value {
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* ── 배지 ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
   font-weight: 700;
-  font-size: 30px;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
+.b-a { color: var(--cat-a); background: var(--cat-a-soft); }
+.b-p { color: var(--cat-p); background: var(--cat-p-soft); }
+.b-if { color: var(--cat-if); background: var(--cat-if-soft); }
+.b-ef { color: var(--cat-ef); background: var(--cat-ef-soft); }
+.b-ok { color: var(--ok); background: rgba(63, 217, 154, 0.14); }
+.b-warn { color: var(--amber); background: var(--amber-soft); }
+.b-dg { color: var(--danger); background: var(--danger-soft); }
 
-.dim {
-  color: var(--dim);
+/* ── 기밀 배너(rate 등) ── */
+.banner {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 12px 14px 0;
 }
 
 /* ── Import 드롭존(점선) ── */
-.dropzone {
-  border: 1.5px dashed var(--line);
-  border-radius: 10px;
+.import-zone {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  margin: 12px 14px 0;
   padding: 10px 14px;
-  color: var(--dim);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.dropzone:hover,
-.dropzone.drag-over {
-  border-color: var(--blue);
-  background: color-mix(in srgb, var(--blue) 6%, transparent);
-  color: var(--text);
+  color: var(--faint);
+  font-size: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 
-/* ── 폼 요소 ── */
-.select,
-.input {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
+.note {
+  color: var(--faint);
+  font-size: 11px;
+  padding: 8px 14px;
+}
+.dim { color: var(--dim); }
+
+/* ── 화면 골격(Phase 3 placeholder) ── */
+.coming {
+  margin: 14px;
+  padding: 28px 22px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.coming h2 {
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.coming p {
   font-size: 12.5px;
-  padding: 5px 8px;
+  color: var(--dim);
+  margin: 3px 0;
 }
-.select:focus,
-.input:focus {
-  outline: none;
-  border-color: var(--blue);
-}
-
-/* ── 스켈레톤(로딩 placeholder) ── */
-.skeleton {
-  background: color-mix(in srgb, var(--dim) 14%, transparent);
-  border-radius: 6px;
-  animation: pulse 1.4s ease-in-out infinite;
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+.coming .meta {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
 }
 
-/* ── 반응형: 768~1279 차트 1열·KPI 2열 / <768 사이드바 접힘 ── */
-@media (max-width: 1279px) {
-  .grid-kpi {
-    grid-template-columns: repeat(2, 1fr) !important;
-  }
-  .grid-charts {
-    grid-template-columns: 1fr !important;
-  }
-}
-@media (max-width: 767px) {
+/* ── 반응형: <900px 사이드바 접힘(v7) ── */
+@media (max-width: 900px) {
   .app-frame {
     grid-template-columns: 0 1fr;
   }
   .app-sidebar {
     display: none;
-  }
-  .grid-kpi {
-    grid-template-columns: 1fr !important;
   }
 }

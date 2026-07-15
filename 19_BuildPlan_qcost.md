@@ -25,7 +25,7 @@
 | 0 | 부트스트랩·문서정리 | docs/ 정리, 고정세션 헬퍼, 기존 kpi-board 격리 | S | ✅ 0a2fdd9 |
 | 1 | DB 스키마 + seed | 11테이블 schema.prisma, 마이그레이션, 34코드 seed | M | ✅ init_qcost |
 | 2 ★ | lib 계산·엑셀 + 단위테스트 | formulas·excel + 실측검증(26,236.435) | M | ✅ 2a(formulas 16) + 2b(excel 파서 13) = 29테스트. agg는 Phase 6로 |
-| 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ☐ |
+| 3 | 레이아웃 프레임 + 고정세션 | AppFrame·13항목 Sidebar·ActionBar·테마3종·MonthPicker | M | ✅ frame·13라우트·spay테마3종·피커. 테마지속=쿠키(Setting 테이블 부재→DB저장 후속) |
 | 4 ★ | API-A: cost 원장 | cost-entries CRUD + import/export + 마감/권한 가드 | L | ☐ |
 | 5 | API-B: 매출·목표·마스터 | sales·targets·codes·rates(기밀) + import | M | ☐ |
 | 6 | API-C: 대시보드·분석 계산 | dashboard·trend·dept·paf·report (GET 계산) | M | ☐ |
@@ -56,7 +56,8 @@
 
 ### Phase 3 — 레이아웃 프레임 + 고정세션 (M)
 - 기존 프레임 재사용, 13항목 사이드바(대시보드/입력/분석/마스터/운영), ActionBar(저장·Import·Export), 테마 3종, MonthPicker·PlantPicker·ConfidentialBanner·HelpButton 골격.
-- **DoD:** 빈 13라우트가 프레임 안에서 전환.
+- **DoD:** 빈 13라우트가 프레임 안에서 전환. ✅ 달성(build 17페이지·dev 스모크: 사이드바 active·crumb·피커·기밀배너 확인).
+- **구현 메모:** 테마는 v7 정본 **spay-dark/light/mint**(레거시 blue/emerald/light 교체). 지속은 **쿠키**(Setting 테이블 없음 → DB 사용자설정 저장은 스키마 결정 후 후속). 라우트는 `app/(main)/` 그룹, 프레임은 `app/(main)/layout.tsx`(고정세션 org·plant 주입). 레거시 kpi-board 컴포넌트(layout·dashboard·table·import) `_legacy/components/`로 격리.
 - **커밋:** `feat: 레이아웃 프레임·테마3종·공통 피커`
 
 ### Phase 4 ★ — API-A: cost 원장 (L, 필요시 4a/4b 분할)
