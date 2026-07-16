@@ -65,7 +65,7 @@ export async function audit(
   entry: {
     orgId: string;
     userId: string | null;
-    action: "CREATE" | "UPDATE" | "DELETE" | "IMPORT" | "CLOSE" | "REOPEN";
+    action: "CREATE" | "UPDATE" | "DELETE" | "IMPORT" | "EXPORT" | "CLOSE" | "REOPEN";
     table: string;
     targetId?: string | null;
     diff?: Prisma.InputJsonValue;

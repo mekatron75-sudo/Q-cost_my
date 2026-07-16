@@ -18,9 +18,12 @@ async function cleanup() {
   const users = await prisma.user.findMany({ where: { email: { startsWith: TAG } }, select: { id: true } });
   const ids = users.map((u) => u.id);
   if (ids.length) {
-    await prisma.auditLog.deleteMany({ where: { targetId: { in: ids } } });
+    await prisma.auditLog.deleteMany({ where: { OR: [{ userId: { in: ids } }, { targetId: { in: ids } }] } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
+  // 격리 org2/plant 정리(마지막 활성 ADMIN 테스트용)
+  await prisma.plant.deleteMany({ where: { name: { startsWith: TAG } } });
+  await prisma.organization.deleteMany({ where: { name: { startsWith: TAG } } });
 }
 
 async function main() {
@@ -97,19 +100,23 @@ async function main() {
     const reOld = await login(BASE, email, tempPassword);
     ok(!reOld.session?.user?.id, "구 임시비밀번호로는 로그인 불가");
 
-    // ── #6 마지막 활성 ADMIN 보호(self 기준: 셋업 ADMIN이 유일 활성 ADMIN) ──
-    const soleAdmins = await prisma.user.count({ where: { orgId: org.id, role: "ADMIN", active: true } });
-    ok(soleAdmins === 1, `활성 ADMIN 1명(셋업) 상태 확인 (실제 ${soleAdmins})`);
-    const selfOff = await AJ(`/api/users/${adminId}`, "PATCH", { active: false });
-    ok(selfOff.status === 409, `마지막 활성 ADMIN 자기 비활성화 차단 409 (실제 ${selfOff.status})`);
-    const selfDown = await AJ(`/api/users/${adminId}`, "PATCH", { role: "EDITOR" });
-    ok(selfDown.status === 409, `마지막 활성 ADMIN 자기 강등 차단 409 (실제 ${selfDown.status})`);
+    // ── #6 마지막 활성 ADMIN 보호(격리 org2에서 검증 — 상주 실 ADMIN 영향 배제) ──
+    void adminId;
+    const org2 = await prisma.organization.create({ data: { name: `${TAG}org2` }, select: { id: true } });
+    await seedUser(prisma, { orgId: org2.id, email: `${TAG}o2admin@test.local`, name: "격리관리자", role: "ADMIN", password: ADMIN_PW });
+    const o2 = await login(BASE, `${TAG}o2admin@test.local`, ADMIN_PW);
+    ok(!!o2.session?.user?.id, "격리 org2 ADMIN 실로그인");
+    const o2Id = o2.session.user.id;
+    const O2 = (url, method, body) => jarJson(BASE, o2.jar, url, method, body);
 
-    // 2번째 ADMIN 추가 후엔 강등/비활성화 허용
-    const b = await AJ("/api/users", "POST", { name: "관리자B", email: `${TAG}adminB@test.local`, role: "ADMIN" });
-    const adminB = b.body.data.user.id;
-    const deB = await AJ(`/api/users/${adminB}`, "PATCH", { active: false });
-    ok(deB.status === 200, `활성 ADMIN 2명 중 1명 비활성화 허용 (실제 ${deB.status})`);
+    const soleAdmins = await prisma.user.count({ where: { orgId: org2.id, role: "ADMIN", active: true } });
+    ok(soleAdmins === 1, `org2 활성 ADMIN 1명(격리) 확인 (실제 ${soleAdmins})`);
+    ok((await O2(`/api/users/${o2Id}`, "PATCH", { active: false })).status === 409, "마지막 활성 ADMIN 자기 비활성화 차단 409");
+    ok((await O2(`/api/users/${o2Id}`, "PATCH", { role: "EDITOR" })).status === 409, "마지막 활성 ADMIN 자기 강등 차단 409");
+
+    // org2에 2번째 ADMIN 추가 후엔 비활성화 허용
+    const adminB = await seedUser(prisma, { orgId: org2.id, email: `${TAG}o2adminB@test.local`, name: "격리B", role: "ADMIN", password: ADMIN_PW });
+    ok((await O2(`/api/users/${adminB}`, "PATCH", { active: false })).status === 200, "활성 ADMIN 2명 중 1명 비활성화 허용");
 
     // 역할가드 통과 변경 즉시 반영(부서 지정)
     const setDept = await AJ(`/api/users/${userId}`, "PATCH", { deptId: dept.id });

@@ -1,10 +1,10 @@
 /**
  * components/master/CodeScreen.tsx  — 화면 code(Q-cost 체계) CRUD 그리드 + Import
- * 역할: 표준 34+커스텀 코드 조회(VIEWER)/신규·수정·삭제·Import(ADMIN). 검색·분류배지·활성상태·입력검증
- * 연결: /api/codes(GET·POST)·/api/codes/[id](PATCH·DELETE)·/api/codes/import / lib/session(Role) / DB구성 QcostCode
- * ✅할것: ADMIN만 쓰기 UI 노출, 저장=신규 POST+수정 PATCH 일괄→재조회, 코드 중복 409·사용중 삭제 409 사용자 안내
+ * 역할: 표준 34+커스텀 코드 조회·Export(전 역할)/신규·수정·삭제·Import(ADMIN). 검색·분류배지·활성상태·입력검증
+ * 연결: /api/codes(GET·POST)·/api/codes/[id](PATCH·DELETE)·/api/codes/import·/api/codes/export / lib/session(Role) / DB구성 QcostCode
+ * ✅할것: ADMIN만 쓰기 UI 노출, Export는 전 역할 노출(기밀 아님), 저장=신규 POST+수정 PATCH 일괄→재조회
  * ⛔말것: 신규 API 생성 금지, code 값 수정 전송 금지(생성 시만), orgId·계산값 관여 금지
- * 최근변경: 2026-07-16 Phase 10a 최초 작성
+ * 최근변경: 2026-07-16 Phase 12a — Export 버튼(전 역할) 추가
  */
 "use client";
 
@@ -155,6 +155,7 @@ export default function CodeScreen({ role }: { role: Role }) {
   return (
     <>
       <ActionBar title="Q-cost 체계" sub={`마스터 › code · ${canWrite ? "쓰기 ADMIN" : "조회 " + role}`} help="code">
+        <a className="btn export" href="/api/codes/export">⬇ Export</a>
         {canWrite && <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>⬆ Import</button>}
         {canWrite && <button className="btn primary" onClick={save} disabled={busy || dirtyCount === 0}>💾 저장{dirtyCount ? ` (${dirtyCount})` : ""}</button>}
       </ActionBar>

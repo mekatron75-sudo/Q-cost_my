@@ -1,10 +1,10 @@
 /**
  * components/master/RateScreen.tsx  — 화면 rate(임률·단가 마스터, 🔒기밀)
- * 역할: 기밀 임률/단가 조회(MANAGER)/편집·Import(ADMIN). 권한 미달(VIEWER·EDITOR)은 열람 차단 안내
- * 연결: /api/rates(GET·PUT)·/api/rates/import / lib/session(Role) / DB구성 RateItem(@@unique plantId,code, isConfidential)
- * ✅할것: MANAGER 미만은 API 호출 없이 차단 안내, ADMIN만 편집/Import 노출, PUT은 신규+수정만 upsert
- * ⛔말것: Export/신규 API 금지, code 값 수정 전송 금지(생성 시만·upsert 키), isConfidential 관여 금지(서버 강제)
- * 최근변경: 2026-07-16 Phase 10a 최초 작성
+ * 역할: 기밀 임률/단가 조회(MANAGER)/편집·Import·Export(ADMIN). 권한 미달(VIEWER·EDITOR)은 열람 차단 안내
+ * 연결: /api/rates(GET·PUT)·/api/rates/import·/api/rates/export / lib/session(Role) / DB구성 RateItem(@@unique plantId,code, isConfidential)
+ * ✅할것: MANAGER 미만은 API 호출 없이 차단 안내, ADMIN만 편집/Import/Export 노출, PUT은 신규+수정만 upsert
+ * ⛔말것: Export 버튼은 ADMIN에게만 노출(서버도 403 강제), code 값 수정 전송 금지(생성 시만·upsert 키), isConfidential 관여 금지(서버 강제)
+ * 최근변경: 2026-07-16 Phase 12a — Export 버튼(ADMIN) 추가
  */
 "use client";
 
@@ -121,6 +121,7 @@ export default function RateScreen({ plantId, role }: { plantId: string; role: R
   return (
     <>
       <ActionBar title="임률·단가 마스터" sub={`마스터 › rate · ${canWrite ? "쓰기 ADMIN" : "조회 " + role}`} help="rate">
+        {canWrite && <a className="btn export" href={`/api/rates/export?plantId=${plantId}`}>⬇ Export</a>}
         {canWrite && <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>⬆ Import</button>}
         {canWrite && <button className="btn primary" onClick={save} disabled={busy || dirtyCount === 0}>💾 저장{dirtyCount ? ` (${dirtyCount})` : ""}</button>}
       </ActionBar>
@@ -178,7 +179,7 @@ export default function RateScreen({ plantId, role }: { plantId: string; role: R
           </table>
         </div>
         <div className="note">
-          ※ 기밀 마스터 — 코드 값은 생성 시에만 지정(upsert 키). 저장은 신규·수정 항목만 반영됩니다. (삭제·Export 미지원)
+          ※ 기밀 마스터 — 코드 값은 생성 시에만 지정(upsert 키). 저장은 신규·수정 항목만 반영됩니다. Export(ADMIN)는 CONFIDENTIAL 2시트 xlsx이며 편집 후 Import로 재투입 가능합니다.
         </div>
       </div>
     </>
