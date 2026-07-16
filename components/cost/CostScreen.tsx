@@ -2,9 +2,9 @@
  * components/cost/CostScreen.tsx  — 화면 cost(품질비용 입력) 인라인 편집 그리드 + Import
  * 역할: 월별 원장 조회/신규추가/인라인수정/삭제(POST·PATCH·DELETE) + ImportZone→모달. 인건비·합계는 계산열(표시)
  * 연결: /api/cost-entries(GET·POST)·[id](PATCH·DELETE)·import / /api/departments·/api/codes(드롭다운) / lib/calc/formulas(표시 계산)
- * ✅할것: 저장=신규 POST + 수정 PATCH 일괄→재조회(새로고침 유지), 필수(부서·Code·발생일) 검증, 계산필드 전송 금지
- * ⛔말것: 인건비/합계 저장 금지(GET 계산), localStorage·목업 금지
- * 최근변경: 2026-07-15 Phase 8 최초 작성
+ * ✅할것: 저장=신규 POST + 수정 PATCH 일괄→재조회, 필수 검증, 계산필드 전송 금지. 삭제는 권한(EDITOR 자부서)·마감월 사전 게이팅
+ * ⛔말것: 인건비/합계 저장 금지(GET 계산), localStorage·목업 금지. 서버 가드(403/423) 우회 금지(화면은 사전 안내만)
+ * 최근변경: 2026-07-16 행 삭제 권한·마감월 게이팅 + 상세 확인 메시지
  */
 "use client";
 
@@ -13,6 +13,9 @@ import ActionBar from "@/components/frame/ActionBar";
 import MonthPicker from "@/components/common/MonthPicker";
 import ImportModal from "@/components/cost/ImportModal";
 import { laborCost, entryTotal, type Category } from "@/lib/calc/formulas";
+import type { Role } from "@/lib/session";
+
+const RANK: Record<Role, number> = { VIEWER: 0, EDITOR: 1, MANAGER: 2, ADMIN: 3 };
 
 interface Dept { id: string; name: string }
 interface Code { id: string; code: string; category: Category; name: string }
@@ -37,7 +40,11 @@ async function getJson<T>(url: string): Promise<T> {
   return j.data as T;
 }
 
-export default function CostScreen({ plantId }: { plantId: string }) {
+export default function CostScreen({
+  plantId, role, deptId, closedMonths,
+}: {
+  plantId: string; role: Role; deptId: string | null; closedMonths: string[];
+}) {
   const [depts, setDepts] = useState<Dept[]>([]);
   const [codes, setCodes] = useState<Code[]>([]);
   const [rows, setRows] = useState<EditRow[]>([]);
@@ -48,6 +55,22 @@ export default function CostScreen({ plantId }: { plantId: string }) {
   const [busy, setBusy] = useState(false);
 
   const codeById = useMemo(() => new Map(codes.map((c) => [c.id, c])), [codes]);
+  const deptById = useMemo(() => new Map(depts.map((d) => [d.id, d.name])), [depts]);
+  const isMonthClosed = closedMonths.includes(yearMonth);
+
+  /** 저장된 행 삭제 가능 여부(권한 부서 스코프). MANAGER↑ 전체, EDITOR 자기부서만. */
+  const deptWritable = (rowDeptId: string): boolean => {
+    if (RANK[role] >= RANK.MANAGER) return true;
+    if (role === "EDITOR") return !!deptId && rowDeptId === deptId;
+    return false; // VIEWER
+  };
+  /** 삭제 버튼 사유(비활성 시 툴팁). null이면 활성. */
+  const deleteBlockReason = (r: EditRow): string | null => {
+    if (r._new) return null; // 신규는 즉시 제거(API 없음)
+    if (isMonthClosed) return "마감월은 삭제할 수 없습니다 (재오픈 후 가능)";
+    if (!deptWritable(r.deptId)) return "자기 부서 행만 삭제할 수 있습니다 (EDITOR)";
+    return null;
+  };
 
   const loadEntries = useCallback(async () => {
     setErr(null);
@@ -87,14 +110,23 @@ export default function CostScreen({ plantId }: { plantId: string }) {
   }
 
   async function removeRow(row: EditRow) {
+    // 신규(미저장) 행: 즉시 제거 (API 호출 없음)
     if (row._new) { setRows((rs) => rs.filter((r) => r.key !== row.key)); return; }
-    if (!confirm("이 비용 건을 삭제할까요?")) return;
+    // 화면 사전 게이팅(서버 403/423가 최종 가드)
+    const blocked = deleteBlockReason(row);
+    if (blocked) { setErr(blocked); return; }
+
+    const deptName = deptById.get(row.deptId) ?? row.deptId;
+    const total = fmt(rowTotal(row));
+    if (!confirm(`삭제하시겠습니까? — ${row.occurredOn} ${deptName} ${row.detail || "(상세 없음)"} ${total}천원`)) return;
+
+    setErr(null); setMsg(null);
     try {
       const r = await fetch(`/api/cost-entries/${row.id}`, { method: "DELETE" });
       const j = await r.json();
-      if (!j.ok) throw new Error(j.error?.message);
-      setRows((rs) => rs.filter((r2) => r2.key !== row.key));
-      setMsg("삭제되었습니다");
+      if (!j.ok) throw new Error(j.error?.message ?? "삭제 실패");
+      setRows((rs) => rs.filter((r2) => r2.key !== row.key)); // 제거 → 하단 합계 자동 재계산
+      setMsg(`삭제되었습니다 — ${deptName} ${total}천원`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -167,6 +199,7 @@ export default function CostScreen({ plantId }: { plantId: string }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "10px 0 8px" }}>
           <button className="btn" onClick={addRow}>＋ 행 추가</button>
+          {isMonthClosed && <span className="badge b-warn" style={{ height: 22 }}>🔒 {yearMonth} 마감 — 삭제·수정 불가</span>}
           <span className="dim" style={{ fontSize: 12, marginLeft: "auto" }}>
             {yearMonth} · {rows.length}건 · 합계 {rows.reduce((a, r) => a + rowTotal(r), 0).toLocaleString("ko-KR", { maximumFractionDigits: 3 })}천원
           </span>
@@ -188,7 +221,18 @@ export default function CostScreen({ plantId }: { plantId: string }) {
                 const code = codeById.get(r.codeId);
                 return (
                   <tr key={r.key} style={r._new ? { background: "color-mix(in srgb, var(--ok) 8%, transparent)" } : r._dirty ? { background: "color-mix(in srgb, var(--amber) 10%, transparent)" } : undefined}>
-                    <td style={td}><button className="btn" style={miniBtn} onClick={() => removeRow(r)} title="삭제">✕</button></td>
+                    <td style={td}>{(() => {
+                      const reason = deleteBlockReason(r);
+                      return (
+                        <button
+                          className="btn"
+                          style={miniBtn}
+                          onClick={() => removeRow(r)}
+                          disabled={reason !== null}
+                          title={reason ?? (r._new ? "행 제거" : "삭제")}
+                        >🗑</button>
+                      );
+                    })()}</td>
                     <td style={td}><input style={inp(96)} value={r.occurredOn} onChange={(e) => patch(r.key, "occurredOn", e.target.value)} placeholder="YYYY-MM-DD" /></td>
                     <td style={td}>
                       <select style={inp(78)} value={r.deptId} onChange={(e) => patch(r.key, "deptId", e.target.value)}>
