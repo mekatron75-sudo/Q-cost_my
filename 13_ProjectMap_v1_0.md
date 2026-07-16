@@ -75,6 +75,9 @@ qcost-app/
 | 8 | cost·sales·target 입력 화면 + Import 미리보기 모달 | ✅ 완료 |
 | 9 | trend·dept·paf·report 화면 + Export | ✅ 완료 |
 | 10 | code·rate·close·org·user 마스터/운영 API + 화면 | ✅ **완료** |
+| 11a | 인증 기반 — NextAuth Credentials·bcrypt·실세션 교체 | ✅ **완료** |
+| 11b | 로그인 화면·사용자 생성/초대·최초 비밀번호 변경 | ☐ |
+| 11c | 전 API 실세션 권한 강제·debug헤더 제거·전체검증·문서마감 | ☐ |
 
 **Phase 9 검증 결과 (2026-07-16, `scripts/verify-phase9.mjs` 12 pass / 0 fail):**
 - SSR 4화면(trend·dept·paf·report) 200 · 각 계산 API·Export(xlsx) 정상
@@ -88,5 +91,18 @@ qcost-app/
 - **Phase 11로 이관**: 사용자 생성·초대·비밀번호 / bcrypt / NextAuth·실제 로그인 / 실세션 기반 권한 강제(현재 고정세션+개발헤더)
 - **Rate Export**: 현재 API 명세에 엔드포인트 없음 — 별도 요구사항 및 API 명세 확정 후 후속 단계에서 진행(Phase 11 확정 범위 아님)
 
+**Phase 11a 완료 (2026-07-16) — 인증 기반(로그인·화면·전면 권한전환은 11b/11c):**
+- **패키지**: `next-auth@4.24.14`(안정판, Next 15·React 19 호환) · `bcryptjs@3.0.3`(타입 번들 → @types 불필요)
+- **DB (additive migration `20260715234541_add_user_password_change_fields`)**: User + `mustChangePassword Boolean @default(true)` · `passwordChangedAt DateTime?` (기존 데이터 불변)
+- **파일경로 확정**:
+  - `app/api/auth/[...nextauth]/route.ts` — NextAuth Credentials 엔드포인트(API명세 §1)
+  - `lib/auth.ts` — authOptions + `hashPassword`·`verifyPassword`·`authorizeCredentials`(email·bcrypt·active)·`loadSessionUser`(권위 조회·비활성 차단)
+  - `lib/session.ts` — `getSession()` 실세션 우선 + 미인증시 **production=401**·개발=고정세션 폴백(11c 폴백·debug헤더 제거)
+  - `types/next-auth.d.ts` — User/Session/JWT 타입 확장(id·orgId·plantId·deptId·role)
+  - `scripts/bootstrap-admin.mjs` — 1회성 초기 ADMIN(env 입력·활성ADMIN 존재시 거부·bcrypt만 저장·비밀번호 미출력)
+  - `.env.example` — `NEXTAUTH_URL`·`NEXTAUTH_SECRET`(변수명·설명만, 실값은 .env)
+- **검증**: `tests/auth.test.ts` 13 + `tests/session-guard.test.ts` 1 → 단위 **83/83** · `scripts/verify-phase11a.mjs` **11 pass / 0 fail**(컬럼·기본값·bcrypt·비활성·부트스트랩 가드·unique·password 미노출·정리) · tsc ✅ · build ✅
+- **보안 보완**: 운영(production) 미인증 요청이 role=ADMIN 고정세션으로 폴백되던 문제 → `UnauthorizedError(401)` 가드 추가(개발·테스트 동작 유지)
+
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가.*
