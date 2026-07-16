@@ -3,7 +3,7 @@
 // 연결: 전 /api 라우트·lib/session.ts(orgId 격리)·prisma/seed.ts(표준 34코드)
 // ✅할것: 스키마 변경은 사용자 승인 + ERD.md 동반 갱신 / 모든 조회·쓰기는 orgId 조건(테넌트 격리)
 // ⛔말것: 인건비(L)·합계(S)·누적·매출누적·KPI 등 계산값 컬럼 추가 금지 / 더미 데이터 시드 금지
-// 최근변경: 2026-07-15 Phase 1 — kpi-board 스키마를 Q-cost 11테이블로 전면 교체
+// 최근변경: 2026-07-16 Phase 11a — User에 mustChangePassword·passwordChangedAt additive 추가(인증·임시비밀번호)
 generator client {
   provider = "prisma-client-js"
 }
@@ -74,9 +74,11 @@ model User {
   deptId    String?
   email     String  @unique
   name      String                          // 예: 이상봉
-  password  String                          // bcrypt hash
+  password  String                          // bcrypt hash — 절대 API 응답/로그 노출 금지
   role      Role    @default(EDITOR)
   active    Boolean @default(true)
+  mustChangePassword Boolean  @default(true) // 임시 비밀번호 발급 시 true → 최초 로그인 후 변경 강제(11b/11c 게이트)
+  passwordChangedAt  DateTime?               // 마지막 비밀번호 변경 시각. 미변경(임시) 상태면 null
   org  Organization @relation(fields:[orgId], references:[id])
   dept Department?  @relation(fields:[deptId], references:[id])
   createdAt DateTime @default(now())
