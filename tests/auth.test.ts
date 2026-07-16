@@ -25,6 +25,7 @@ type UserRow = {
   orgId: string;
   deptId: string | null;
   role: Role;
+  mustChangePassword: boolean;
 };
 
 /** authorizeCredentials/loadSessionUser 주입용 결정적 스텁 DB. */
@@ -74,8 +75,8 @@ describe("bcrypt 해시/검증", () => {
 
 describe("authorizeCredentials", () => {
   const rows = (): UserRow[] => [
-    { id: "u1", email: "admin@megc.test", name: "관리자", password: hash, active: true, orgId: "org1", deptId: null, role: "ADMIN" },
-    { id: "u2", email: "off@megc.test", name: "퇴사자", password: hash, active: false, orgId: "org1", deptId: "d1", role: "EDITOR" },
+    { id: "u1", email: "admin@megc.test", name: "관리자", password: hash, active: true, orgId: "org1", deptId: null, role: "ADMIN", mustChangePassword: false },
+    { id: "u2", email: "off@megc.test", name: "퇴사자", password: hash, active: false, orgId: "org1", deptId: "d1", role: "EDITOR", mustChangePassword: false },
   ];
 
   it("유효한 이메일+비밀번호+활성 → 식별정보 반환(해시 미포함)", async () => {
@@ -115,14 +116,21 @@ describe("authorizeCredentials", () => {
 
 describe("loadSessionUser (권위 조회·비활성 차단)", () => {
   const rows = (): UserRow[] => [
-    { id: "u1", email: "a@x.test", name: "A", password: hash, active: true, orgId: "org1", deptId: "d9", role: "MANAGER" },
-    { id: "u2", email: "b@x.test", name: "B", password: hash, active: false, orgId: "org1", deptId: null, role: "ADMIN" },
+    { id: "u1", email: "a@x.test", name: "A", password: hash, active: true, orgId: "org1", deptId: "d9", role: "MANAGER", mustChangePassword: false },
+    { id: "u2", email: "b@x.test", name: "B", password: hash, active: false, orgId: "org1", deptId: null, role: "ADMIN", mustChangePassword: false },
+    { id: "u3", email: "c@x.test", name: "C", password: hash, active: true, orgId: "org1", deptId: null, role: "EDITOR", mustChangePassword: true },
   ];
 
-  it("활성 사용자 → 세션 필드(orgId·plantId·deptId·role) 매핑", async () => {
+  it("활성 사용자 → 세션 필드(orgId·plantId·deptId·role·mustChangePassword) 매핑", async () => {
     const db = makeDb(rows(), [{ id: "p1", orgId: "org1" }]);
     const s = await loadSessionUser("u1", db);
-    expect(s).toEqual({ userId: "u1", orgId: "org1", plantId: "p1", deptId: "d9", role: "MANAGER" });
+    expect(s).toEqual({ userId: "u1", orgId: "org1", plantId: "p1", deptId: "d9", role: "MANAGER", mustChangePassword: false });
+  });
+
+  it("mustChangePassword=true 사용자도 세션엔 그대로 실림(게이팅은 requireRole 담당)", async () => {
+    const db = makeDb(rows(), [{ id: "p1", orgId: "org1" }]);
+    const s = await loadSessionUser("u3", db);
+    expect(s.mustChangePassword).toBe(true);
   });
 
   it("공장 없으면 plantId=null", async () => {

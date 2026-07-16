@@ -11,6 +11,7 @@ export type ErrorCode =
   | "VALIDATION"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
+  | "PASSWORD_CHANGE_REQUIRED"
   | "NOT_FOUND"
   | "CONFLICT"
   | "MONTH_LOCKED"
@@ -43,6 +44,12 @@ export class UnauthorizedError extends HttpError {
 export class ForbiddenError extends HttpError {
   constructor(message = "권한이 부족합니다") {
     super(403, "FORBIDDEN", message);
+  }
+}
+/** 최초 임시 비밀번호 미변경 사용자 — 보호 API 차단(예외: /api/auth/*·/api/users/me/password). */
+export class PasswordChangeRequiredError extends HttpError {
+  constructor(message = "비밀번호를 먼저 변경해야 합니다") {
+    super(403, "PASSWORD_CHANGE_REQUIRED", message);
   }
 }
 export class NotFoundError extends HttpError {

@@ -86,6 +86,7 @@ interface AuthDb {
       orgId: string;
       deptId: string | null;
       role: Role;
+      mustChangePassword: boolean;
     } | null>;
   };
   plant: {
@@ -134,7 +135,7 @@ export async function loadSessionUser(
 ): Promise<Session> {
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, orgId: true, deptId: true, role: true, active: true },
+    select: { id: true, orgId: true, deptId: true, role: true, active: true, mustChangePassword: true },
   } as unknown as Parameters<AuthDb["user"]["findUnique"]>[0]);
   if (!user || !user.active) {
     throw new UnauthorizedError("세션이 유효하지 않습니다");
@@ -150,6 +151,7 @@ export async function loadSessionUser(
     plantId: plant?.id ?? null,
     deptId: user.deptId,
     role: user.role,
+    mustChangePassword: user.mustChangePassword,
   };
 }
 
