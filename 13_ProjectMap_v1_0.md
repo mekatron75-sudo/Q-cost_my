@@ -44,8 +44,8 @@ qcost-app/
 | dept | 부서별 분석 | E | /api/analytics/dept | (계산) | VIEWER | ✅ app/(main)/dept/page.tsx · /api/analytics/dept(+export) |
 | paf | PAF 구조 분석 | E | /api/analytics/paf | (계산) | VIEWER | ✅ app/(main)/paf/page.tsx · /api/analytics/paf(+export) |
 | report | 월간 리포트 | E | /api/report/monthly(+export) | (계산) | MANAGER | ✅ app/(main)/report/page.tsx · /api/report/monthly(+export) |
-| code | Q-cost 체계 | B | /api/codes | QcostCode | VIEWER(쓰기 ADMIN) | ✅ app/(main)/code/page.tsx · components/master/CodeScreen.tsx · /api/codes(+[id]·import) |
-| rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | ✅ app/(main)/rate/page.tsx · components/master/RateScreen.tsx · /api/rates(+import·lookup) |
+| code | Q-cost 체계 | B | /api/codes | QcostCode | VIEWER(쓰기 ADMIN) | ✅ app/(main)/code/page.tsx · components/master/CodeScreen.tsx(Export 전역할) · /api/codes(+[id]·import·export) |
+| rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | ✅ app/(main)/rate/page.tsx · components/master/RateScreen.tsx(Export ADMIN) · /api/rates(+import·lookup·export🔒ADMIN) |
 | close | 월마감 | B | /api/close | MonthClose | MANAGER | ✅ app/(main)/close/page.tsx · components/ops/CloseScreen.tsx · /api/close(+[yearMonth]) |
 | org | 조직 관리 | B | /api/plants·/api/departments | Plant·Department | ADMIN | ✅ app/(main)/org/page.tsx · components/ops/OrgScreen.tsx · /api/plants(+[id])·/api/departments(+[id]) |
 | user | 사용자·권한 | B | /api/users | User | ADMIN | ✅ app/(main)/user/page.tsx · components/ops/UserScreen.tsx(생성폼·임시비번1회) · /api/users(GET·POST)·[id](PATCH+가드)·me/password(PATCH) |
@@ -128,13 +128,19 @@ qcost-app/
 
 | 후보 | 범위 | 문서 근거 | 우선도 |
 |---|---|---|---|
-| 12a 마스터 Export 정합 | rates/codes Export 요구사항·API 명세 확정 후 구현 | §5(Rate Export 미정) · 07_API명세 §4 | 높음(명세 선행) |
+| 12a 마스터 Export 정합 | rates/codes Export(권한·CONFIDENTIAL·AuditLog·왕복) | 확정 명세(2026-07-16) · 07_API명세 §4 | ✅ **완료** |
 | 12b 다공장 지원 | 세션 `plantIds`·PlantPicker 다공장 전환·부서 배치 | 12_TechSpec F1(JWT `plantIds?`) · schema Plant 다건 | 높음(스키마 영향) |
 | 12c 사용자 초대(이메일) | 초대 토큰·메일 발송·비활성화/재설정 흐름 | 11_API_Spec §1(초대) · Phase 11 결정 #2 후속 | 중간 |
 | 12d 부문 확장 | 개발/생산/품질/구매/자재/설비 부문 활성화 | CLAUDE.md(부문 "대기" 씨앗·Department 확장) | 중간 |
 | 12e 문서·배포 마감 | SUBCLAUDE·FinalInstruction·CLAUDE 인증 반영, README 운영 체크리스트, CI/배포 러너 | BuildPlan Phase 11 DoD 잔여 | ✅ 문서분 완료(본 커밋), CI/배포 러너는 후속 |
 
-권장 착수 순서: **12a(명세 확정) → 12b(다공장)** — 판매 확장성 직결·스키마 영향 큼 → 조기 결정 유리.
+권장 착수 순서: **12a 완료 → 12b(다공장)** — 판매 확장성 직결·스키마 영향 큼 → 조기 결정 유리.
+
+**Phase 12a 완료 (2026-07-16) — 마스터 Export:**
+- **API**: `GET /api/rates/export`(ADMIN 전용·403 가드·2시트 기준표/공정별 용기단가·CONFIDENTIAL·AuditLog EXPORT/RateItem 파일명·건수만) · `GET /api/codes/export`(VIEWER·CONFIDENTIAL 없음·원본 컬럼)
+- **파일**: `lib/export/masterExport.ts`(공통 tableSheet·buildRatesWorkbook·buildCodesWorkbook) · `lib/db/tenant.ts`(audit EXPORT) · RateScreen/CodeScreen Export 버튼
+- **검증**: `tests/master-export`(8) · `scripts/verify-phase12a`(19: 권한 매트릭스·CONFIDENTIAL·2시트·AuditLog·Export→재Import 왕복 S6=23) · vitest 112 · 회귀 11a/b/c·functional green
+- **비고(서식 한계)**: 현재 SheetJS 커뮤니티 `xlsx`는 셀 채움색(#1F4E79)·글꼴색·굵기·격자 미지원 — 구조(B2 시작)·숫자서식(#,##0.###)·CONFIDENTIAL 텍스트는 적용됨. 서식 의도는 `.s`로 보존, 향후 `xlsx-js-style` 도입 시 자동 반영(색상 시각화 필요 시 후속).
 
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가. (2026-07-16) Phase 11b 완료 반영 — 로그인·비밀번호·사용자 생성 파일경로 확정(login·change-password 행 추가) + §5 Phase 11b 상태·검증·보안 증명 추가. (2026-07-16) Phase 11c 완료 반영 — 전면 권한 강제·우회 제거·verify-functional 승계 + §5 Phase 11c 상태·검증 추가(11a~11c 마감). (2026-07-16) Phase 11 DoD 마감 — §6 Phase 12 로드맵(12a~12e) 추가.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가. (2026-07-16) Phase 11b 완료 반영 — 로그인·비밀번호·사용자 생성 파일경로 확정(login·change-password 행 추가) + §5 Phase 11b 상태·검증·보안 증명 추가. (2026-07-16) Phase 11c 완료 반영 — 전면 권한 강제·우회 제거·verify-functional 승계 + §5 Phase 11c 상태·검증 추가(11a~11c 마감). (2026-07-16) Phase 11 DoD 마감 — §6 Phase 12 로드맵(12a~12e) 추가. (2026-07-16) Phase 12a 완료 반영 — rate/code Export 파일경로 확정 + §6 12a 완료·서식 한계 비고 추가.*
