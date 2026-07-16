@@ -7,18 +7,61 @@
  * ⛔말것: 평문·해시를 authorize/세션 반환에 포함 금지(반환은 식별정보만) / orgId는 DB에서만(요청바디 신뢰 금지)
  * 최근변경: 2026-07-16 Phase 11a 최초 작성 — 고정세션→실제 인증 기반
  */
+import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
-import { UnauthorizedError } from "@/lib/errors";
+import { UnauthorizedError, ValidationError } from "@/lib/errors";
 import type { Role, Session } from "@/lib/session"; // type-only: 런타임 순환 없음(session.ts→auth.ts 단방향)
 
 const BCRYPT_ROUNDS = 10;
 
+/** 비밀번호 최소 길이(정책) — 임시 비밀번호·사용자 변경 공통. */
+export const PASSWORD_MIN_LEN = 12;
+
 /** 평문 → bcrypt 해시. 저장 전 유일 경로. */
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, BCRYPT_ROUNDS);
+}
+
+/** 비밀번호 정책 검증(길이). 미달 시 400. 평문은 메시지·로그에 남기지 않음. */
+export function assertPasswordPolicy(plain: string): void {
+  if (typeof plain !== "string" || plain.length < PASSWORD_MIN_LEN) {
+    throw new ValidationError(`비밀번호는 최소 ${PASSWORD_MIN_LEN}자 이상이어야 합니다`, {
+      newPassword: `${PASSWORD_MIN_LEN}자 이상`,
+    });
+  }
+}
+
+// 혼동 문자(0/O, 1/l/I) 제외한 안전 알파벳 — 클래스별 최소 1자 보장.
+const TP_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const TP_LOWER = "abcdefghijkmnopqrstuvwxyz";
+const TP_DIGIT = "23456789";
+const TP_SYMBOL = "!@#$%^&*?";
+const TP_ALL = TP_UPPER + TP_LOWER + TP_DIGIT + TP_SYMBOL;
+
+/** CSPRNG로 문자열에서 1자 균등 추출(무편향). */
+function pick(chars: string): string {
+  return chars[randomInt(chars.length)];
+}
+
+/**
+ * 보안 난수 임시 비밀번호 생성(기본 16자, 각 클래스 ≥1자).
+ * 반환값은 생성 응답에 1회만 노출 — DB·로그·AuditLog에는 절대 저장 금지(해시만 저장).
+ */
+export function generateTempPassword(length = 16): string {
+  const len = Math.max(PASSWORD_MIN_LEN, length);
+  const required = [pick(TP_UPPER), pick(TP_LOWER), pick(TP_DIGIT), pick(TP_SYMBOL)];
+  const rest: string[] = [];
+  for (let i = required.length; i < len; i++) rest.push(pick(TP_ALL));
+  const chars = [...required, ...rest];
+  // Fisher–Yates 셔플(CSPRNG) — 필수 문자 위치 예측 방지
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 /** 평문 vs 해시. 형식 불량/미스매치는 false(throw 안 함). */

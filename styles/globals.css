@@ -350,3 +350,116 @@ body {
     display: none;
   }
 }
+
+/* ── 인증 화면(로그인·비밀번호 변경) ── */
+.auth-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.auth-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 26px 22px;
+}
+.auth-logo {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+.auth-sub {
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 700;
+  margin: 2px 0 16px;
+}
+.auth-field {
+  display: block;
+  margin-bottom: 12px;
+}
+.auth-field > span {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.auth-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+.auth-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.auth-submit {
+  width: 100%;
+  height: 36px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* ── 상단바 사용자 메뉴 ── */
+.user-menu {
+  position: relative;
+}
+.user-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.user-menu-trigger:hover {
+  background: var(--surface2);
+  border-color: var(--border);
+}
+.user-menu-name {
+  font-weight: 700;
+}
+.user-menu-pop {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  min-width: 120px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  padding: 4px;
+  z-index: 50;
+}
+.user-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.user-menu-item:hover {
+  background: var(--surface2);
+}

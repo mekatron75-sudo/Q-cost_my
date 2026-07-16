@@ -67,9 +67,9 @@ async function main() {
     } catch { dupRejected = true; }
     ok(dupRejected, "이메일 중복 생성 거부(unique)");
 
-    // F. users 라우트 소스가 password를 select/응답에 포함하지 않음
+    // F. users 라우트가 password를 응답 SELECT에 포함하지 않음(생성 시 해시 저장은 정상 — select만 검사)
     const routeSrc = readFileSync(new URL("../app/api/users/route.ts", import.meta.url), "utf8");
-    ok(!/password:\s*true/.test(routeSrc) && !/\bpassword\b/.test(routeSrc.replace(/⛔.*|password는[^\n]*/g, "")), "users GET 라우트: password 미선택·미노출");
+    ok(!/password:\s*true/.test(routeSrc), "users 라우트: 응답 SELECT에 password 미포함");
 
     // G. 부트스트랩 스크립트가 비밀번호 '값'을 출력하지 않음(소스 가드)
     //    플래그명 mustChangePassword 등은 오탐이므로 제거 후, 비밀번호 변수/env를 로그하는지만 검사.

@@ -1,10 +1,10 @@
 /**
  * components/ops/UserScreen.tsx  — 화면 user(사용자·권한)
- * 역할: 사용자 목록 조회(ADMIN)·역할/부서/활성 변경(PATCH, ADMIN). 신규 생성·비밀번호는 미구현(Phase 11)
- * 연결: /api/users(GET)·/api/users/[id](PATCH) / /api/departments(GET, 부서 드롭다운) / lib/session(Role)
- * ✅할것: ADMIN만 열람·수정, 변경분만 PATCH→재조회, 입력 피드백·로딩·오류 처리
- * ⛔말것: 사용자 생성 UI 금지, 비밀번호·이메일·이름 편집 금지, 신규 API 금지
- * 최근변경: 2026-07-16 Phase 10b 최초 작성
+ * 역할: 사용자 목록 조회(ADMIN)·생성(POST, 임시비번 1회 표시)·역할/부서/활성 변경(PATCH, ADMIN)
+ * 연결: /api/users(GET·POST)·/api/users/[id](PATCH) / /api/departments(GET) / lib/session(Role)
+ * ✅할것: ADMIN만 열람·수정·생성, 변경분만 PATCH→재조회, 임시비번은 서버 응답 1회만 표시(복사)·저장 안 함
+ * ⛔할것: 임시비밀번호를 상태 외 저장·재요청 금지, 비밀번호·이메일·이름 편집(PATCH) 금지
+ * 최근변경: 2026-07-16 Phase 11b — 사용자 생성 폼 + 임시비밀번호 1회 표시 추가
  */
 "use client";
 
@@ -24,6 +24,10 @@ async function getJson<T>(url: string): Promise<T> {
   return j.data as T;
 }
 
+interface NewUser { name: string; email: string; role: Role; deptId: string }
+interface TempCred { email: string; tempPassword: string }
+const EMPTY_NEW: NewUser = { name: "", email: "", role: "EDITOR", deptId: "" };
+
 export default function UserScreen({ role }: { role: Role }) {
   const canManage = role === "ADMIN";
   const [users, setUsers] = useState<EditUser[]>([]);
@@ -31,6 +35,12 @@ export default function UserScreen({ role }: { role: Role }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 사용자 생성
+  const [nu, setNu] = useState<NewUser>(EMPTY_NEW);
+  const [creating, setCreating] = useState(false);
+  const [createErr, setCreateErr] = useState<string | null>(null);
+  const [temp, setTemp] = useState<TempCred | null>(null); // 임시비번 1회 표시(닫으면 소멸)
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     if (!canManage) return;
@@ -69,6 +79,29 @@ export default function UserScreen({ role }: { role: Role }) {
     finally { setBusy(false); }
   }
 
+  async function create() {
+    setCreating(true); setCreateErr(null); setMsg(null); setCopied(false);
+    try {
+      const res = await fetch("/api/users", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: nu.name.trim(), email: nu.email.trim(), role: nu.role, deptId: nu.deptId || null }),
+      });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error?.message ?? "생성 실패");
+      // 임시비번은 이 응답에서만 얻는다 — 화면에 1회 표시하고 재요청하지 않는다.
+      setTemp({ email: j.data.user.email, tempPassword: j.data.tempPassword });
+      setNu(EMPTY_NEW);
+      await load();
+    } catch (e) { setCreateErr(e instanceof Error ? e.message : String(e)); }
+    finally { setCreating(false); }
+  }
+
+  async function copyTemp() {
+    if (!temp) return;
+    try { await navigator.clipboard.writeText(temp.tempPassword); setCopied(true); }
+    catch { setCopied(false); }
+  }
+
   if (!canManage) {
     return (
       <>
@@ -95,7 +128,43 @@ export default function UserScreen({ role }: { role: Role }) {
             {err ? `⚠ ${err}` : `✓ ${msg}`}
           </div>
         )}
-        <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>{users.length}명 · 역할·부서·활성만 변경 가능(신규 생성·비밀번호는 인증 도입 후)</div>
+        {/* 임시 비밀번호 1회 표시 — 닫으면 사라지며 재조회 불가 */}
+        {temp && (
+          <div className="card" style={{ padding: 12, marginBottom: 10, borderColor: "var(--ok)" }}>
+            <div style={{ fontWeight: 800, color: "var(--ok)", marginBottom: 6 }}>✓ 사용자 생성됨 — 임시 비밀번호 (1회만 표시)</div>
+            <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>
+              <b>{temp.email}</b> 에게 아래 임시 비밀번호를 안전하게 전달하세요. 사용자는 최초 로그인 후 반드시 변경합니다. <b>이 값은 다시 볼 수 없습니다.</b>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <code style={{ fontSize: 14, fontWeight: 700, letterSpacing: 0.5, padding: "6px 10px", background: "var(--surface2)", border: "1px solid var(--border)", borderRadius: 6, userSelect: "all" }}>{temp.tempPassword}</code>
+              <button className="btn" onClick={copyTemp}>{copied ? "✓ 복사됨" : "📋 복사"}</button>
+              <button className="btn" onClick={() => { setTemp(null); setCopied(false); }}>닫기</button>
+            </div>
+          </div>
+        )}
+
+        {/* 사용자 생성 폼 (ADMIN) */}
+        <div className="card" style={{ padding: 12, marginBottom: 10 }}>
+          <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>사용자 생성</div>
+          {createErr && <div className="banner" style={{ margin: "0 0 8px" }}>⚠ {createErr}</div>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input style={inp(150)} placeholder="이름" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
+            <input style={inp(220)} placeholder="이메일" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
+            <select style={inp(110)} value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>
+              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+            <select style={inp(130)} value={nu.deptId} onChange={(e) => setNu({ ...nu, deptId: e.target.value })}>
+              <option value="">(무소속)</option>
+              {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            <button className="btn primary" onClick={create} disabled={creating || !nu.name.trim() || !nu.email.trim()}>
+              {creating ? "생성 중…" : "＋ 생성"}
+            </button>
+          </div>
+          <div className="dim" style={{ fontSize: 11, marginTop: 6 }}>임시 비밀번호는 서버가 자동 생성하며 생성 직후 1회만 표시됩니다(DB에는 해시만 저장).</div>
+        </div>
+
+        <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>{users.length}명 · 역할·부서·활성 변경 및 신규 생성 가능</div>
 
         <div style={{ overflow: "auto", border: "1px solid var(--border)", borderRadius: 8 }}>
           <table className="tbl" style={{ width: "100%", fontSize: 12.5, whiteSpace: "nowrap" }}>
