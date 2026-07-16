@@ -98,11 +98,23 @@ npx prisma studio                # DB 내용 눈으로 확인
 | 423 오류 | 해당 월이 마감됨 — close 화면에서 ADMIN 재오픈 |
 | 임률 화면 403 | 계정 역할이 MANAGER 미만 — user 화면에서 역할 변경 |
 
-## 10. 배포(요약)
+## 10. 운영 전환 체크리스트 (정식 절차)
 
-- Vercel + 관리형 PostgreSQL(Supabase/Neon) 권장. 환경변수 3종(DATABASE_URL·NEXTAUTH_URL·NEXTAUTH_SECRET) 등록 → `npx prisma migrate deploy` → 배포 → **초기 ADMIN 부트스트랩(§5)** 1회 실행 → 로그인.
-- 운영에선 미인증 요청이 전부 401/`/login`으로 차단된다(개발용 우회 없음).
+운영/스테이징 최초 기동은 아래 순서대로 1회 수행한다. 비밀값은 서버 환경에만 두고 출력·커밋하지 않는다.
+
+1. [ ] **환경변수** — 서버에 `DATABASE_URL`·`NEXTAUTH_URL`(운영 도메인)·`NEXTAUTH_SECRET`(32바이트 base64 난수, 아래 명령으로 생성) 등록. `.env`는 커밋 금지.
+   - `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` → 결과를 `NEXTAUTH_SECRET`에 설정(값은 어디에도 기록하지 않음).
+2. [ ] **스키마 적용** — `npx prisma migrate deploy` (리셋 아님, 기존 데이터 보존).
+3. [ ] **시드** — `npx prisma db seed` (표준 Q-cost 34코드만, 더미 없음).
+4. [ ] **초기 ADMIN 부트스트랩** — `scripts/bootstrap-admin.mjs` 1회 실행(§5). 활성 ADMIN 존재 시 자동 거부. 먼저 `--dry-run`으로 안전장치 점검 권장.
+5. [ ] **최초 로그인 동선** — `/login` 로그인 → `/change-password` 강제 변경(12자↑) → 대시보드.
+6. [ ] **담당자 계정** — `user` 화면(ADMIN)에서 생성 → 임시 비밀번호 1회 표시(복사)·전달 → 담당자도 최초 로그인 시 변경.
+7. [ ] **차단 확인** — 미인증 요청이 전부 401/`/login`으로 막히는지 확인(개발용 우회 없음).
+
+## 11. 배포(요약)
+
+- Vercel + 관리형 PostgreSQL(Supabase/Neon) 권장. §10 체크리스트를 배포 파이프라인에 편입.
 - 커밋 규칙: 단계 완료마다 `feat:`/`fix:` 커밋 (CLAUDE.md §3-9).
 
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 11 인증 반영 — NEXTAUTH env·초기 ADMIN 부트스트랩·최초 로그인/비밀번호 변경 동선·인증 오류 표.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 11 인증 반영 — NEXTAUTH env·초기 ADMIN 부트스트랩·최초 로그인/비밀번호 변경 동선·인증 오류 표. (2026-07-16) Phase 11 DoD 마감 — §10 운영 전환 체크리스트 정식 편입.*

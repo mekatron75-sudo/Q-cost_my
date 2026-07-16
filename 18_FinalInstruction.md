@@ -44,6 +44,7 @@ API명세, 각기능별_기술문서, 앱파일구성_프로젝트맵)를 전부
 - 산식은 lib/calc/formulas.ts 한 곳만. 계산값(인건비·합계·누적·KPI)은 저장하지 않는다.
 - 모든 쿼리는 orgId 테넌트 스코프(lib/db/tenant.ts 경유만). rates는 role 가드 필수.
 - 빈 DB + 엑셀 Import로 시작. 더미 seed 생성 금지(표준 34코드 제외).
+- 인증은 실세션(NextAuth Credentials + bcrypt)만. 보호 API는 getSession()→requireRole(). 미인증 401 · mustChangePassword 403 · 역할 403. 개발용 역할 우회 헤더·고정세션 폴백 금지. 초기 ADMIN은 seed 하드코딩 금지 → 1회성 부트스트랩 CLI. 비밀번호·해시·임시비번은 응답·로그·감사·테스트에 남기지 않는다.
 
 각 단계 완료 시: 테스트 통과 증거 + 실제 DB 저장 확인(저장→새로고침→조회) +
 GitHub 커밋 + 프로젝트맵.md 파일경로 열 갱신 후 보고해라.
@@ -59,6 +60,8 @@ GitHub 커밋 + 프로젝트맵.md 파일경로 열 갱신 후 보고해라.
 | 3 Import | v7 엑셀 Import 후 새로고침해도 데이터가 남는지, 반려 사유가 이해되는지 |
 | 4 화면 | home 대시보드 수치 = 엑셀 DASHBOARD와 소수점까지 일치하는지 |
 | 5 권한 | VIEWER 계정으로 임률 화면 403, EDITOR로 타부서 행 편집 불가인지 |
+| 6 인증 | 미로그인 시 /login 리다이렉트·보호 API 401. 초기 ADMIN은 bootstrap-admin.mjs로 1회 생성(활성 ADMIN 존재 시 거부) |
+| 7 최초변경 | 임시 비밀번호 로그인 → /change-password 강제 → 변경 후 접근. 미변경 상태 보호 API 403(PASSWORD_CHANGE_REQUIRED) |
 
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 11 인증 반영 — 절대원칙에 실세션·RBAC·부트스트랩 추가, 확인표 6·7행(인증·최초변경) 추가.*

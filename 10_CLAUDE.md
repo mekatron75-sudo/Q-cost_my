@@ -26,6 +26,15 @@
 7. **upsert 키 = (companyId, orderId).** 재Import 멱등성 유지.
 8. companyId=1 고정이지만 모든 쿼리에 companyId 조건 포함(멀티테넌트 대비).
 
+## 인증·권한 (Phase 11 반영, 위반 금지)
+
+- **실세션 인증만.** NextAuth Credentials + bcrypt. 보호 API는 `getSession()`→`requireRole(min)`. 미인증=환경 무관 **401**. `x-qcost-debug-role` 등 개발용 역할 우회 헤더·고정세션 폴백 **재도입 금지**(제거됨, grep 0).
+- **RBAC.** ADMIN>MANAGER>EDITOR>VIEWER. rates 기밀=MANAGER+ 조회·ADMIN 쓰기·lookup EDITOR 값만. EDITOR cost 쓰기는 세션 deptId 일치만(타 부서 403). 타 테넌트 id는 404.
+- **최초 비밀번호 변경 게이팅.** `mustChangePassword=true` 사용자는 보호 API **403 `PASSWORD_CHANGE_REQUIRED`**(예외 `/api/auth/*`·`/api/users/me/password`).
+- **비밀번호 취급.** bcrypt 해시만 저장. password/해시/임시비번을 API 응답·로그·AuditLog diff·테스트 스냅샷에 노출 금지(users API `password: true` 금지).
+- **초기 ADMIN.** seed 하드코딩 금지 → `scripts/bootstrap-admin.mjs`(1회성, 활성 ADMIN 존재 시 거부, 비밀번호 미출력).
+- **검증.** 인증·권한은 실로그인 세션(`scripts/_authHelper.mjs`)으로만 검증.
+
 ## 품질 규칙
 
 - TDD: __tests__의 실측 검증(1,033행 / $4,268,483 / $1,037,201)을 먼저 작성 후 구현
@@ -41,6 +50,7 @@
 3. API 라우트(테스트 통과) → 4. 레이아웃 프레임(Topbar/Sidebar/ActionBar/테마)
 5. 화면1 대시보드 → 6. Import 매핑 모달(F1) → 7. 화면2 데이터 관리 + Export
 8. 화면4·5 골격 → 9. 전체 검증(§TDD 실측치) + README_실행방법.md + AGENT.md + 커밋
+10. 인증·RBAC(NextAuth·requireRole·mustChange 게이팅) + 초기 ADMIN 부트스트랩 → 실세션 검증
 
 ## 보조 도구 타이밍
 

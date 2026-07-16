@@ -18,6 +18,7 @@
 7. **모듈화·공용화.** 반복 UI·로직은 공용 컴포넌트/유틸(F10 목록). 새 화면은 조립.
 8. **TDD.** 테스트 먼저 — 특히 formulas·Import 파서.
 9. **기밀 통제 코드 경로 준수.** rates 조회에 role 가드 누락 = 즉시 반려.
+10. **실세션 인증만.** 모든 보호 API는 `getSession()`→`requireRole()`. 미인증=환경 무관 401. **개발용 역할 우회 헤더·고정세션 폴백 재도입 = 즉시 반려.** 비밀번호·해시·임시비번을 응답·로그·감사·테스트 스냅샷에 노출 = 반려.
 
 ## 1. 작업 시작 전 체크
 
@@ -42,6 +43,13 @@
 - [ ] 산식은 formulas.ts에만 존재(grep으로 중복 확인). decimal.js 사용.
 - [ ] v7 엑셀 6월 픽스처 테스트 통과 (금월 9,590 / 누적 26,236.435 / KPI 2종).
 
+**인증·권한 계층 (Phase 11)**
+- [ ] 보호 API는 `getSession()`→`requireRole(min)` 순. 미인증 401 / mustChangePassword 403(`PASSWORD_CHANGE_REQUIRED`, 예외 `/api/auth/*`·`/api/users/me/password`) / 역할미달 403.
+- [ ] 세션 orgId·plantId·deptId·role은 DB에서 매 요청 조회(loadSessionUser) — 요청 바디의 orgId 신뢰 금지. 타 테넌트 id는 404.
+- [ ] 비밀번호는 bcrypt 해시만 저장. 응답 SELECT·AuditLog diff·로그에 password/해시/임시비번 미포함(users API `password: true` 금지).
+- [ ] 사용자 생성=임시비번 서버생성·응답 1회·mustChangePassword=true. 자기 역할 상승·마지막 활성 ADMIN 강등/비활성화 차단.
+- [ ] 개발용 역할 우회 헤더·고정세션 폴백 없음(grep 0). 검증은 실로그인 세션(`scripts/_authHelper.mjs`).
+
 **화면 계층**
 - [ ] 레이아웃 7규칙 + CSS 변수만(하드코딩 색 0) + Pretendard.
 - [ ] 계산열은 읽기전용 회색(td.calc). 숫자 우측정렬 tabular-nums.
@@ -64,4 +72,4 @@
 - 미완성·보류 항목은 보고서에 명시(숨기면 반려).
 
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 11 인증 반영 — §0 원칙10(실세션·우회 금지)·§2 인증·권한 계층 체크 추가.*
