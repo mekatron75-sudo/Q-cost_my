@@ -79,7 +79,7 @@ qcost-app/
 | 10 | code·rate·close·org·user 마스터/운영 API + 화면 | ✅ **완료** |
 | 11a | 인증 기반 — NextAuth Credentials·bcrypt·실세션 교체 | ✅ **완료** |
 | 11b | 로그인·로그아웃·최초 비밀번호 변경·사용자 생성·수정 가드·화면 보호 | ✅ **완료** |
-| 11c | 전 API 실세션 권한 강제·debug헤더 제거·전체검증·문서마감 | ☐ |
+| 11c | 전 API 실세션 권한 강제·debug헤더 제거·전체검증·문서마감 | ✅ **완료** |
 
 **Phase 9 검증 결과 (2026-07-16, `scripts/verify-phase9.mjs` 12 pass / 0 fail):**
 - SSR 4화면(trend·dept·paf·report) 200 · 각 계산 API·Export(xlsx) 정상
@@ -114,5 +114,13 @@ qcost-app/
 - **보안 증명**: 임시 비밀번호는 생성 응답 1회 외 DB(사용자·AuditLog diff)·로그 어디에도 없음(해시만 저장) — 전역 스캔 통과
 - **11c 잔여**: 31개 API 전면 실세션 권한 강제 · `x-qcost-debug-role` 제거 · 전체 실측 재검증 · README/AGENTS 마감
 
+**Phase 11c 완료 (2026-07-16) — 전면 권한 강제·우회 제거·문서 마감:**
+- **공통 가드**: 31개 업무 API 전부 `getSession()`→`requireRole()`. 미인증 401 → mustChangePassword 403(`PASSWORD_CHANGE_REQUIRED`) → 역할 403 순. 스펙=구현 역할 일치(현행 매트릭스)
+- **우회 제거**: `lib/session.ts`의 `debugRole()`·고정세션 폴백 삭제 → 미인증 환경 무관 401. 소스 `x-qcost-debug-role` **0건**(잔존은 verify-phase11c의 "무시됨" 네거티브 테스트뿐)
+- **테넌트·부서**: 타 테넌트 id 404, EDITOR 타부서 쓰기 403, rates MANAGER조회·ADMIN쓰기·lookup EDITOR값만 — 실측
+- **파일**: `lib/session.ts`·`lib/auth.ts`(Session.mustChangePassword)·`lib/errors.ts`(PASSWORD_CHANGE_REQUIRED)·`app/(main)/layout.tsx`(폴백 제거) / 신규 `scripts/_authHelper.mjs`(실로그인 헬퍼)·`verify-phase11c.mjs`·`verify-functional.mjs`
+- **검증**: vitest **104/104** · `verify-phase11c` **37/37**(4역할 매트릭스·타부서·타테넌트·미인증·debug무시·게이팅) · `verify-phase11b` **25/25**(실로그인 재작성) · `verify-functional` **39/39**(삭제 phase5b/6/10/10a 업무 커버리지 승계: Import·대시보드/추이/PAF/리포트 실측·마스터 CRUD·마감/재오픈) · `verify-phase11a` 11/11 · tsc·build ✅
+- **정리**: 개발 우회 의존 레거시 verify(5b·6·10·10a) 삭제(커버리지는 verify-functional·11c로 승계). 상주 v7 데이터(costEntry 49·rateItem 37) 불변
+
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가. (2026-07-16) Phase 11b 완료 반영 — 로그인·비밀번호·사용자 생성 파일경로 확정(login·change-password 행 추가) + §5 Phase 11b 상태·검증·보안 증명 추가.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가. (2026-07-16) Phase 11b 완료 반영 — 로그인·비밀번호·사용자 생성 파일경로 확정(login·change-password 행 추가) + §5 Phase 11b 상태·검증·보안 증명 추가. (2026-07-16) Phase 11c 완료 반영 — 전면 권한 강제·우회 제거·verify-functional 승계 + §5 Phase 11c 상태·검증 추가(11a~11c 마감).*
