@@ -48,7 +48,9 @@ qcost-app/
 | rate | 임률·단가 🔒 | B | /api/rates(+import) | RateItem | MANAGER(쓰기 ADMIN) | ✅ app/(main)/rate/page.tsx · components/master/RateScreen.tsx · /api/rates(+import·lookup) |
 | close | 월마감 | B | /api/close | MonthClose | MANAGER | ✅ app/(main)/close/page.tsx · components/ops/CloseScreen.tsx · /api/close(+[yearMonth]) |
 | org | 조직 관리 | B | /api/plants·/api/departments | Plant·Department | ADMIN | ✅ app/(main)/org/page.tsx · components/ops/OrgScreen.tsx · /api/plants(+[id])·/api/departments(+[id]) |
-| user | 사용자·권한 | B | /api/users | User | ADMIN | ✅ app/(main)/user/page.tsx · components/ops/UserScreen.tsx · /api/users(+[id], GET·PATCH만) |
+| user | 사용자·권한 | B | /api/users | User | ADMIN | ✅ app/(main)/user/page.tsx · components/ops/UserScreen.tsx(생성폼·임시비번1회) · /api/users(GET·POST)·[id](PATCH+가드)·me/password(PATCH) |
+| login | 로그인 | 인증 | /api/auth/[...nextauth] | User | — | ✅ app/(auth)/login/page.tsx · components/auth/LoginForm.tsx |
+| change-password | 최초 비밀번호 변경 | 인증 | /api/users/me/password | User | (로그인) | ✅ app/(auth)/change-password/page.tsx · components/auth/ChangePasswordForm.tsx |
 
 유형: A=대시보드, B=목록+인라인편집, E=분석/리포트(READ 전용) — wireframe정의서 §2.
 
@@ -76,7 +78,7 @@ qcost-app/
 | 9 | trend·dept·paf·report 화면 + Export | ✅ 완료 |
 | 10 | code·rate·close·org·user 마스터/운영 API + 화면 | ✅ **완료** |
 | 11a | 인증 기반 — NextAuth Credentials·bcrypt·실세션 교체 | ✅ **완료** |
-| 11b | 로그인 화면·사용자 생성/초대·최초 비밀번호 변경 | ☐ |
+| 11b | 로그인·로그아웃·최초 비밀번호 변경·사용자 생성·수정 가드·화면 보호 | ✅ **완료** |
 | 11c | 전 API 실세션 권한 강제·debug헤더 제거·전체검증·문서마감 | ☐ |
 
 **Phase 9 검증 결과 (2026-07-16, `scripts/verify-phase9.mjs` 12 pass / 0 fail):**
@@ -104,5 +106,13 @@ qcost-app/
 - **검증**: `tests/auth.test.ts` 13 + `tests/session-guard.test.ts` 1 → 단위 **83/83** · `scripts/verify-phase11a.mjs` **11 pass / 0 fail**(컬럼·기본값·bcrypt·비활성·부트스트랩 가드·unique·password 미노출·정리) · tsc ✅ · build ✅
 - **보안 보완**: 운영(production) 미인증 요청이 role=ADMIN 고정세션으로 폴백되던 문제 → `UnauthorizedError(401)` 가드 추가(개발·테스트 동작 유지)
 
+**Phase 11b 완료 (2026-07-16) — 로그인·비밀번호·사용자 생성·가드·화면 보호:**
+- **화면**: `app/(auth)/login`(LoginForm, signIn·단일 실패문구) · `app/(auth)/change-password`(ChangePasswordForm, 최초변경 강제) · Topbar `components/auth/UserMenu`(로그아웃) · UserScreen 생성폼·임시비번 1회 표시(복사)
+- **API**: `POST /api/users`(ADMIN, 임시비번 서버생성·해시만 저장·응답 1회) · `PATCH /api/users/me/password`(본인·현재비번 bcrypt 검증·mustChangePassword=false·passwordChangedAt·AuditLog) · `PATCH /api/users/[id]` 가드(`lib/userGuards`: 자기 상승·마지막 활성 ADMIN)
+- **화면 접근 보호**: `(main)/layout` — 미로그인+production→/login, 최초변경→/change-password, 개발은 고정세션 폴백(11c 제거). 상단바 실세션(이름·부서·역할)
+- **검증**: 단위 **99/99**(user-guards 9·password 7 신규) · `scripts/verify-phase11b.mjs` **24/24**(실로그인 흐름·임시비번 DB 전역 무저장·마지막 ADMIN 409·현재비번 400) · tsc ✅ · build ✅ · verify-phase11a 회귀 11/11
+- **보안 증명**: 임시 비밀번호는 생성 응답 1회 외 DB(사용자·AuditLog diff)·로그 어디에도 없음(해시만 저장) — 전역 스캔 통과
+- **11c 잔여**: 31개 API 전면 실세션 권한 강제 · `x-qcost-debug-role` 제거 · 전체 실측 재검증 · README/AGENTS 마감
+
 ---
-*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가.*
+*변경이력: v1.0 (2026-07-14) 최초 작성. (2026-07-16) Phase 9 완료 반영 — 분석 4화면 파일경로 확정 + §5 진행 상태 추가. (2026-07-16) Phase 10 완료 반영 — 마스터/운영 5화면 파일경로 확정 + §5 Phase 10(10a·10b) 상태·검증·Phase 11 이관 항목 추가. (2026-07-16) Phase 11a 완료 반영 — 인증 기반 파일경로 확정 + §5 Phase 11a 상태·검증·보안 보완 추가. (2026-07-16) Phase 11b 완료 반영 — 로그인·비밀번호·사용자 생성 파일경로 확정(login·change-password 행 추가) + §5 Phase 11b 상태·검증·보안 증명 추가.*
