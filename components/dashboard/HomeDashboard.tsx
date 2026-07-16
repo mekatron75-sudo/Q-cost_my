@@ -386,7 +386,14 @@ function BubbleChart({ rows, tick, height }: { rows: EntryRow[]; tick: number; h
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          x: { title: { display: true, text: "월", color: cssVar("--dim") }, min: 0.5, max: 12.5, ticks: { stepSize: 1, callback: (v) => `${v}월`, color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
+          x: {
+            title: { display: true, text: "월", color: cssVar("--dim") },
+            min: 0.5, max: 12.5,
+            // 정수 1~12에만 눈금 고정(0.5·12.5 등 반정수 라벨 제거 — 빈 라벨 잔상 없음)
+            afterBuildTicks: (axis) => { axis.ticks = Array.from({ length: 12 }, (_, i) => ({ value: i + 1 })); },
+            ticks: { callback: (v) => `${v}월`, color: cssVar("--dim") },
+            grid: { color: cssVar("--border") },
+          },
           y: { title: { display: true, text: "금액(천원)", color: cssVar("--dim") }, ticks: { color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
         },
       },
