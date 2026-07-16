@@ -4,7 +4,7 @@
  * 연결: /api/dashboard(집계·KPI) · /api/analytics/dept?mode=cum(부서×분류) · /api/cost-entries(원장 행) / lib/calc는 서버에서만 계산
  * ✅할것: 모든 수치는 API에서(계산값 재구현 금지 — TOP10/버블/표는 서버가 준 row.total 그룹핑만), 도넛 클릭→분류/부서 드릴다운(재클릭 해제)
  * ⛔말것: KPI·비율 공식 클라이언트 재구현 금지, localStorage·목업·하드코딩 집계 금지
- * 최근변경: 2026-07-15 Phase 7 최초 작성
+ * 최근변경: 2026-07-16 기준연월 "전체(연간)" 옵션·최신월 기본·버블 X축 1~12·추이 12틱 고정
  */
 "use client";
 
@@ -15,6 +15,7 @@ import { cumulativeRows, applyFilters, toggle, topCodes, type DashRow } from "@/
 
 Chart.register(...registerables);
 
+const ALL = "ALL"; // 기준연월 "전체(연간)" 센티널 — 해당 연도 전체 데이터 기준
 const CAT: Category[] = ["A", "P", "IF", "EF"];
 const CAT_LABEL: Record<Category, string> = { A: "평가(A)", P: "예방(P)", IF: "내부실패(IF)", EF: "외부실패(EF)" };
 const CAT_COLOR: Record<Category, string> = { A: "#1E6FFF", P: "#2DD4A7", IF: "#FFC542", EF: "#FF5A5F" };
@@ -58,27 +59,40 @@ export default function HomeDashboard() {
   const [search, setSearch] = useState("");
   const [themeTick, setThemeTick] = useState(0);
 
-  // 1) 원장 전체 로드 → 기준월 후보
+  // 존재하는 월 목록(오름차순) — 기본값·옵션·연도 파생의 단일 출처
+  const months = useMemo(
+    () => (allRows ? [...new Set(allRows.map((r) => r.yearMonth))].sort() : []),
+    [allRows],
+  );
+
+  // "전체(연간)" 여부 및 유효 기준월 파생
+  const isAll = yearMonth === ALL;
+  const year = (isAll ? (months[months.length - 1] ?? "") : yearMonth).slice(0, 4);
+  // 전체=연말(YYYY-12)까지 누적 = 연간 전체. 월 선택=해당 월.
+  const effYearMonth = isAll ? (year ? `${year}-12` : "") : yearMonth;
+  const refMonthNum = isAll ? 12 : (yearMonth ? parseInt(yearMonth.slice(5, 7), 10) : 12);
+
+  // 1) 원장 전체 로드 → 기본 기준월 = 데이터가 존재하는 최신 월
   useEffect(() => {
     getJson<{ rows: EntryRow[] }>("/api/cost-entries")
       .then((d) => {
         setAllRows(d.rows);
-        const months = [...new Set(d.rows.map((r) => r.yearMonth))].sort();
-        setYearMonth((cur) => cur || months[months.length - 1] || "2026-06");
+        const ms = [...new Set(d.rows.map((r) => r.yearMonth))].sort();
+        setYearMonth((cur) => cur || ms[ms.length - 1] || "2026-06");
       })
       .catch((e) => setErr(String(e.message ?? e)));
   }, []);
 
-  // 2) 기준월 변경 → 집계·부서누적 로드
+  // 2) 기준월(유효값) 변경 → 집계·부서누적 로드
   useEffect(() => {
-    if (!yearMonth) return;
+    if (!effYearMonth) return;
     Promise.all([
-      getJson<Dashboard>(`/api/dashboard?yearMonth=${yearMonth}`),
-      getJson<{ rows: DeptRow[] }>(`/api/analytics/dept?yearMonth=${yearMonth}&mode=cum`),
+      getJson<Dashboard>(`/api/dashboard?yearMonth=${effYearMonth}`),
+      getJson<{ rows: DeptRow[] }>(`/api/analytics/dept?yearMonth=${effYearMonth}&mode=cum`),
     ])
       .then(([d, dep]) => { setDash(d); setDeptCum(dep.rows); })
       .catch((e) => setErr(String(e.message ?? e)));
-  }, [yearMonth]);
+  }, [effYearMonth]);
 
   // 테마 변경 시 차트 색 갱신
   useEffect(() => {
@@ -86,9 +100,6 @@ export default function HomeDashboard() {
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => obs.disconnect();
   }, []);
-
-  const refMonthNum = yearMonth ? parseInt(yearMonth.slice(5, 7), 10) : 12;
-  const year = yearMonth ? yearMonth.slice(0, 4) : "";
 
   // 누적(기준월까지) 원장 — 상세표/TOP10/버블 소스
   const cumRows = useMemo(
@@ -100,10 +111,6 @@ export default function HomeDashboard() {
     [cumRows, fDept, fCat, fCode, search],
   );
 
-  const months = useMemo(
-    () => (allRows ? [...new Set(allRows.map((r) => r.yearMonth))].sort() : []),
-    [allRows],
-  );
   const depts = useMemo(() => (deptCum ? deptCum.map((d) => d.dept) : []), [deptCum]);
   const codes = useMemo(() => [...new Set(cumRows.map((r) => r.code))].sort(), [cumRows]);
 
@@ -121,7 +128,7 @@ export default function HomeDashboard() {
   return (
     <>
       <ActionBar title="대시보드" sub="홈 › 인터랙티브 · 드릴다운" help="home">
-        <a className="btn export" href={`/api/report/monthly/export?yearMonth=${yearMonth}`}>⬇ Export</a>
+        <a className="btn export" href={`/api/report/monthly/export?yearMonth=${effYearMonth}`}>⬇ Export</a>
       </ActionBar>
 
       <div style={{ padding: "12px 14px" }}>
@@ -129,6 +136,7 @@ export default function HomeDashboard() {
         <div className="card" style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap", padding: "12px 14px", marginBottom: 12 }}>
           <Field label="기준연월">
             <select className="pick" value={yearMonth} onChange={(e) => setYearMonth(e.target.value)}>
+              <option value={ALL}>전체 (연간)</option>
               {months.map((m) => <option key={m} value={m}>{m} (누적)</option>)}
             </select>
           </Field>
@@ -161,8 +169,8 @@ export default function HomeDashboard() {
           <>
             {/* KPI */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12, marginBottom: 12 }}>
-              <Kpi label={`누적 Q-cost (~${yearMonth})`} value={`${fmtKw(dash.cumulative.total)}`} unit="천원" />
-              <Kpi label="금월 Q-cost" value={fmtKw(dash.month.total)} unit="천원" tone="a" />
+              <Kpi label={isAll ? `연간 누적 (${year})` : `누적 Q-cost (~${yearMonth})`} value={`${fmtKw(dash.cumulative.total)}`} unit="천원" />
+              <Kpi label={isAll ? "연간 합계" : "금월 Q-cost"} value={fmtKw(isAll ? dash.cumulative.total : dash.month.total)} unit="천원" tone="a" />
               <Kpi label="매출 대비 실패비용 비율" value={fmtPct(dash.kpi.failureRatio)} tone="r" sub={`목표 0.25% 이내`} />
               <Kpi label="매출 대비 총품질비용 비율" value={fmtPct(dash.kpi.totalRatio)} tone="y" sub="목표 1% 이내" />
               <Kpi label="목표 달성률" value={`${dash.kpi.achievement}`} unit="%" tone="g" />
@@ -298,7 +306,7 @@ function TrendChart({ trend, tick, height }: { trend: TrendRow[]; tick: number; 
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { labels: { color: cssVar("--dim"), font: { size: 11 } } } },
         scales: {
-          x: { stacked: true, ticks: { color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
+          x: { stacked: true, ticks: { color: cssVar("--dim"), autoSkip: false, maxRotation: 0 }, grid: { color: cssVar("--border") } },
           y: { stacked: true, ticks: { color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
           y1: { position: "right", ticks: { color: cssVar("--danger"), callback: (v) => `${v}%` }, grid: { drawOnChartArea: false } },
         },
@@ -378,7 +386,7 @@ function BubbleChart({ rows, tick, height }: { rows: EntryRow[]; tick: number; h
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          x: { title: { display: true, text: "월", color: cssVar("--dim") }, min: 0, max: 13, ticks: { stepSize: 1, color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
+          x: { title: { display: true, text: "월", color: cssVar("--dim") }, min: 0.5, max: 12.5, ticks: { stepSize: 1, callback: (v) => `${v}월`, color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
           y: { title: { display: true, text: "금액(천원)", color: cssVar("--dim") }, ticks: { color: cssVar("--dim") }, grid: { color: cssVar("--border") } },
         },
       },
