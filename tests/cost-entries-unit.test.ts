@@ -95,6 +95,10 @@ describe("serializeCostEntry — 계산필드", () => {
     disposalCost: 0,
     etcCost: 1,
     writerName: "이상봉",
+    productGroupId: null,
+    pafProblemId: null,
+    pafAreaId: null,
+    pafFailureId: null,
     code: { code: "P1", name: "예방", category: "P" },
     dept: { name: "품질" },
   };

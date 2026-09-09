@@ -4,7 +4,7 @@
  * 연결: app/api/cost-entries/route.ts(GET·POST)·[id]/route.ts(PATCH) / lib/calc/formulas.ts
  * ✅할것: Decimal→number 변환은 여기 한 곳. category는 조인된 code.category. 금액 단위 천원 유지
  * ⛔말것: laborCost·total을 DB에 다시 쓰지 말 것. 반올림/표시 포맷 금지(표시층 담당)
- * 최근변경: 2026-07-15 Phase 4a 최초 작성
+ * 최근변경: 2026-08-24 대시보드 확장 Phase B — productGroupId·pafProblemId·pafAreaId·pafFailureId(nullable id) 통과 필드 추가
  */
 import type { Category } from "@/lib/calc/formulas";
 import { laborCost, entryTotal } from "@/lib/calc/formulas";
@@ -28,6 +28,10 @@ export interface CostEntryRow {
   disposalCost: unknown;
   etcCost: unknown;
   writerName: string | null;
+  productGroupId: string | null;
+  pafProblemId: string | null;
+  pafAreaId: string | null;
+  pafFailureId: string | null;
   code: { code: string; name: string; category: Category };
   dept: { name: string };
 }
@@ -59,6 +63,10 @@ export interface SerializedCostEntry {
   laborCost: number; // 계산
   total: number; // 계산
   writerName: string | null;
+  productGroupId: string | null;
+  pafProblemId: string | null;
+  pafAreaId: string | null;
+  pafFailureId: string | null;
 }
 
 export function serializeCostEntry(e: CostEntryRow): SerializedCostEntry {
@@ -111,6 +119,10 @@ export function serializeCostEntry(e: CostEntryRow): SerializedCostEntry {
     laborCost: labor,
     total,
     writerName: e.writerName,
+    productGroupId: e.productGroupId,
+    pafProblemId: e.pafProblemId,
+    pafAreaId: e.pafAreaId,
+    pafFailureId: e.pafFailureId,
   };
 }
 
@@ -133,6 +145,10 @@ export const COST_ENTRY_SELECT = {
   disposalCost: true,
   etcCost: true,
   writerName: true,
+  productGroupId: true,
+  pafProblemId: true,
+  pafAreaId: true,
+  pafFailureId: true,
   code: { select: { code: true, name: true, category: true } },
   dept: { select: { name: true } },
 } as const;

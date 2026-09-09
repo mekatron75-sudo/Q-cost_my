@@ -2,9 +2,9 @@
  * components/cost/ImportModal.tsx  — cost 엑셀 Import 모달(F1) — 미리보기(dry-run)→확정
  * 역할: v7 xlsx 드롭 → 서버 dry-run 파싱 미리보기(삽입건수·교체월·반려·경고) → 확정 시 실제 Import(멱등 교체)
  * 연결: POST /api/cost-entries/import(dryRun=1 미리보기 / 확정 저장) / lib/excel 파서는 서버가 수행
- * ✅할것: 확정 전 반드시 미리보기, 반려행 사유 표시(사용자 수정 유도), 성공 시 onImported로 표 갱신
+ * ✅할것: 확정 전 반드시 미리보기, 반려행 사유·경고 메시지 표시(사용자 수정 유도), 성공 시 onImported로 표 갱신
  * ⛔말것: 클라 파싱/매핑 임의 처리 금지(서버 파서가 정본), 마감월(423)·형식오류(422)는 오류로 표시
- * 최근변경: 2026-07-15 Phase 8 최초 작성
+ * 최근변경: 2026-08-24 경고(warnings) 상세 테이블 추가 — 시트 불인식(NO_RECOGNIZED_SHEET) 등 경고 원문이 배지 개수만이 아니라 실제 메시지로 보이도록
  */
 "use client";
 
@@ -113,6 +113,18 @@ export default function ImportModal({
                   <tbody>
                     {preview.rejected.map((r, i) => (
                       <tr key={i}><td style={cell}>{r.sheet}</td><td style={cell}>{r.row}</td><td style={{ ...cell, color: "var(--danger)" }}>{r.reason}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {preview.warnings.length > 0 && (
+              <div style={{ marginTop: 8, maxHeight: 160, overflow: "auto", border: "1px solid var(--border)", borderRadius: 8 }}>
+                <table className="tbl" style={{ width: "100%", fontSize: 12 }}>
+                  <thead><tr><th style={cellH}>시트</th><th style={cellH}>행</th><th style={cellH}>경고 내용</th></tr></thead>
+                  <tbody>
+                    {preview.warnings.map((w, i) => (
+                      <tr key={i}><td style={cell}>{w.sheet}</td><td style={cell}>{w.row || "-"}</td><td style={{ ...cell, color: "var(--amber)" }}>{w.message}</td></tr>
                     ))}
                   </tbody>
                 </table>

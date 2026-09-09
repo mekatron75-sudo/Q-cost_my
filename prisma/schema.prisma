@@ -1,9 +1,9 @@
-// prisma/schema.prisma — 품질비용(Q-cost) 관리 SaaS ★DB구성_v1.0_확정판 §2 정본 그대로
-// 역할: 11테이블 멀티테넌트 스키마. 계산값(인건비·합계·누적·KPI)은 저장 금지 — GET 시 lib/calc/formulas.ts 계산.
+// prisma/schema.prisma — 품질비용(Q-cost) 관리 SaaS ★DB구성_v1.0_확정판 §2 기반 + 대시보드 확장(Phase A~)
+// 역할: 16테이블 멀티테넌트 스키마(원본 11 + ProductGroup·Partner·PafStructureCode·Task·Issue). 계산값(인건비·합계·누적·KPI)은 저장 금지 — GET 시 lib/calc/formulas.ts 계산.
 // 연결: 전 /api 라우트·lib/session.ts(orgId 격리)·prisma/seed.ts(표준 34코드)
 // ✅할것: 스키마 변경은 사용자 승인 + ERD.md 동반 갱신 / 모든 조회·쓰기는 orgId 조건(테넌트 격리)
 // ⛔말것: 인건비(L)·합계(S)·누적·매출누적·KPI 등 계산값 컬럼 추가 금지 / 더미 데이터 시드 금지
-// 최근변경: 2026-07-16 Phase 11a — User에 mustChangePassword·passwordChangedAt additive 추가(인증·임시비밀번호)
+// 최근변경: 2026-08-24 대시보드 확장 Phase C — Task(과제)·Issue(이슈) 추가, WorkStatus enum(사용자 승인됨)
 generator client {
   provider = "prisma-client-js"
 }
@@ -33,6 +33,26 @@ enum Cycle {
   MONTHLY
   HALF
   CASE
+}
+
+// 협력사(SUPPLIER) · 고객사(CUSTOMER)
+enum PartnerType {
+  SUPPLIER
+  CUSTOMER
+}
+
+// PAF 구조분류 차원: 문제(Problem) · 영역(Area) · 고장(Failure) — QcostCategory(A/P/IF/EF 비용분류)와 무관한 별개 개념
+enum PafDimension {
+  PROBLEM
+  AREA
+  FAILURE
+}
+
+// 과제(Task)·이슈(Issue) 진행상태
+enum WorkStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
 }
 
 model Organization {
@@ -65,6 +85,8 @@ model Department {
   org    Organization @relation(fields:[orgId], references:[id])
   users  User[]
   entries CostEntry[]
+  tasks   Task[]
+  issues  Issue[]
   @@unique([orgId, name])
 }
 
@@ -105,6 +127,10 @@ model CostEntry {                           // ★핵심 원장 — 엑셀 B~S�
   plantId    String
   deptId     String                         // D열 부서
   codeId     String                         // F열 Code → QcostCode
+  productGroupId String?                    // 제품군(차종/모델) — 선택 입력, 대시보드 제품군별 집계용
+  pafProblemId String?                      // PAF 구조분류 - 문제(Problem), QcostCategory와 별개
+  pafAreaId    String?                      // PAF 구조분류 - 영역(Area)
+  pafFailureId String?                      // PAF 구조분류 - 고장(Failure)
   occurredOn DateTime                       // C열 발생일
   yearMonth  String                         // "2026-06" (occurredOn에서 파생·색인용)
   detail     String                         // H열 상세내용
@@ -123,10 +149,96 @@ model CostEntry {                           // ★핵심 원장 — 엑셀 B~S�
   plant Plant      @relation(fields:[plantId], references:[id])
   dept  Department @relation(fields:[deptId], references:[id])
   code  QcostCode  @relation(fields:[codeId], references:[id])
+  productGroup ProductGroup? @relation(fields:[productGroupId], references:[id])
+  pafProblem PafStructureCode? @relation("PafProblemEntries", fields:[pafProblemId], references:[id])
+  pafArea    PafStructureCode? @relation("PafAreaEntries", fields:[pafAreaId], references:[id])
+  pafFailure PafStructureCode? @relation("PafFailureEntries", fields:[pafFailureId], references:[id])
+  issues Issue[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([orgId, plantId, yearMonth])
   @@index([orgId, deptId, yearMonth])
+  @@index([orgId, productGroupId])
+  @@index([orgId, pafProblemId, pafAreaId, pafFailureId])
+}
+
+model ProductGroup {                        // 제품군(차종/모델) 마스터
+  id          String  @id @default(cuid())
+  orgId       String                        // 테넌트별 커스텀
+  code        String                        // 예: PG-SUV
+  name        String                        // 예: SUV
+  vehicleType String?                       // 차종 (표시용)
+  modelName   String?                       // 모델명 (표시용)
+  active      Boolean @default(true)
+  entries     CostEntry[]
+  @@unique([orgId, code])
+}
+
+model Partner {                             // 협력사·고객사 마스터
+  id      String      @id @default(cuid())
+  orgId   String                            // 테넌트별 커스텀
+  code    String                            // 예: PT-001
+  name    String                            // 예: ○○산업
+  type    PartnerType                       // SUPPLIER / CUSTOMER
+  bizNo   String?                           // 사업자번호 (표시용)
+  contact String?                           // 담당자·연락처 (표시용)
+  active  Boolean     @default(true)
+  @@unique([orgId, code])
+}
+
+model PafStructureCode {                    // PAF 구조분류 룩업(문제/영역/고장) — QcostCode.category와 별개 개념
+  id        String       @id @default(cuid())
+  orgId     String                          // 테넌트별 커스텀
+  dimension PafDimension                    // PROBLEM / AREA / FAILURE
+  code      String                          // 예: P-01, A-01, F-01
+  name      String                          // 예: 조립불량 / 차체 / 도어단차
+  active    Boolean      @default(true)
+  problemEntries CostEntry[] @relation("PafProblemEntries")
+  areaEntries    CostEntry[] @relation("PafAreaEntries")
+  failureEntries CostEntry[] @relation("PafFailureEntries")
+  issueProblemEntries Issue[] @relation("IssuePafProblemEntries")
+  issueAreaEntries    Issue[] @relation("IssuePafAreaEntries")
+  issueFailureEntries Issue[] @relation("IssuePafFailureEntries")
+  @@unique([orgId, code])
+}
+
+model Task {                                // 과제(개선활동) 추적
+  id          String     @id @default(cuid())
+  orgId       String
+  deptId      String                        // 담당 부서
+  title       String                        // 과제명
+  category    String?                       // 분류 (표시용)
+  ownerName   String                        // 책임자 (표시용)
+  dueDate     DateTime?                     // 기한
+  progressPct Int        @default(0)        // 진행률(0~100)
+  status      WorkStatus @default(OPEN)
+  dept Department @relation(fields:[deptId], references:[id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([orgId, deptId])
+}
+
+model Issue {                               // 품질 이슈 로그
+  id          String     @id @default(cuid())
+  orgId       String
+  deptId      String                        // 담당 부서
+  occurredOn  DateTime                      // 발생일
+  title       String                        // 이슈 내용(제목)
+  description String?
+  pafProblemId String?                      // PAF 구조분류 연계(선택)
+  pafAreaId    String?
+  pafFailureId String?
+  costEntryId  String?                      // 연계 비용 건(선택)
+  status      WorkStatus @default(OPEN)
+  dept Department @relation(fields:[deptId], references:[id])
+  pafProblem PafStructureCode? @relation("IssuePafProblemEntries", fields:[pafProblemId], references:[id])
+  pafArea    PafStructureCode? @relation("IssuePafAreaEntries", fields:[pafAreaId], references:[id])
+  pafFailure PafStructureCode? @relation("IssuePafFailureEntries", fields:[pafFailureId], references:[id])
+  costEntry  CostEntry? @relation(fields:[costEntryId], references:[id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([orgId, deptId])
+  @@index([orgId, occurredOn])
 }
 
 model MonthlySales {                        // 매출_입력 시트

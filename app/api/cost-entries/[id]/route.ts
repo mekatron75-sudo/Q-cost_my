@@ -4,7 +4,7 @@
  * 연결: lib/session·db/tenant / zod/costEntry(부분검증) / serialize/costEntry / lib/http
  * ✅할것: 대상은 orgId+id로만 조회(타 테넌트 404), 수정/삭제 전 마감(423)·부서(403) 가드, 트랜잭션+감사
  * ⛔말것: plantId 이동 허용 금지, 계산필드 저장/수신 금지, orgId 바디 신뢰 금지
- * 최근변경: 2026-07-15 Phase 4a 최초 작성
+ * 최근변경: 2026-08-24 대시보드 확장 Phase B — productGroupId·pafProblemId/AreaId/FailureId(선택, null 허용) 부분수정 지원
  */
 import type { Prisma } from "@prisma/client";
 import { handle, ok } from "@/lib/http";
@@ -69,6 +69,18 @@ export const PATCH = handle(async (req, ctx) => {
     "materialCost", "outsourceCost", "travelCost", "feeCost", "disposalCost", "etcCost",
   ] as const) {
     if (body[k] !== undefined) data[k] = body[k];
+  }
+  if (body.productGroupId !== undefined) {
+    data.productGroup = body.productGroupId ? { connect: { id: body.productGroupId } } : { disconnect: true };
+  }
+  if (body.pafProblemId !== undefined) {
+    data.pafProblem = body.pafProblemId ? { connect: { id: body.pafProblemId } } : { disconnect: true };
+  }
+  if (body.pafAreaId !== undefined) {
+    data.pafArea = body.pafAreaId ? { connect: { id: body.pafAreaId } } : { disconnect: true };
+  }
+  if (body.pafFailureId !== undefined) {
+    data.pafFailure = body.pafFailureId ? { connect: { id: body.pafFailureId } } : { disconnect: true };
   }
 
   const updated = await prisma.$transaction(async (tx) => {

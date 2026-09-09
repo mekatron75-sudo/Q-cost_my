@@ -4,7 +4,7 @@
  * 연결: app/api/cost-entries/route.ts(POST)·[id]/route.ts(PATCH) / DB구성 CostEntry 컬럼 / API명세 §2
  * ✅할것: 금액 단위 천원(number, 음수 불가), occurredOn=YYYY-MM-DD, yearMonth는 서버 파생(deriveYearMonth)
  * ⛔말것: laborCost·total 등 계산필드 수용 금지(.strict로 차단). 여기서 DB·계산 수행 금지
- * 최근변경: 2026-07-15 Phase 4a 최초 작성
+ * 최근변경: 2026-08-24 대시보드 확장 Phase B — productGroupId·pafProblemId·pafAreaId·pafFailureId(선택, nullable) 추가
  */
 import { z } from "zod";
 
@@ -35,6 +35,10 @@ export const CostEntryCreate = z
     feeCost: money.optional().default(0),
     disposalCost: money.optional().default(0),
     etcCost: money.optional().default(0),
+    productGroupId: z.string().min(1).nullish(),
+    pafProblemId: z.string().min(1).nullish(),
+    pafAreaId: z.string().min(1).nullish(),
+    pafFailureId: z.string().min(1).nullish(),
   })
   .strict("계산필드(laborCost·total) 또는 알 수 없는 필드는 보낼 수 없습니다");
 
@@ -54,6 +58,10 @@ export const CostEntryPatch = z
     feeCost: money,
     disposalCost: money,
     etcCost: money,
+    productGroupId: z.string().min(1).nullable(),
+    pafProblemId: z.string().min(1).nullable(),
+    pafAreaId: z.string().min(1).nullable(),
+    pafFailureId: z.string().min(1).nullable(),
   })
   .strict("계산필드(laborCost·total) 또는 알 수 없는 필드는 보낼 수 없습니다")
   .partial()

@@ -1,69 +1,114 @@
-# CLAUDE.md — KPI Board 프로젝트 상시 규칙 (Claude Code용)
+# CLAUDE.md
 
-> 이 파일은 프로젝트 루트에 두고, Claude Code가 모든 작업에서 항상 따른다.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## 프로젝트 개요
+## Project overview
 
-엑셀 Import 시 성과 대시보드가 자동 생성되는 **기업 판매용** 성과지표 관리 앱.
-1차 범위: **영업·매출 부문만**. 다른 부문(개발/생산/품질/구매/자재/설비)은 사이드바 "대기" 표시 + Department 확장 씨앗만.
+**Q-cost (품질비용) 관리 SaaS** — a Next.js app where importing a quality-cost Excel workbook auto-generates a
+performance dashboard. Phase 1 scope is **sales/revenue (영업·매출) only**; other departments (개발/생산/품질/구매/자재/설비)
+show as "대기(pending)" placeholders in the sidebar.
 
-## 문서 우선순위 (충돌 시 위가 이김)
+Working directory for the app is `kpimanagement/` (this is a subdirectory of the repo root `/c/08_qcost`).
 
-1. DB구성.md (★최우선 — 스키마 임의 변경 금지, 변경 필요 시 사용자 승인)
-2. API명세.md
-3. 화면정의서.md / wireframe정의서.md / 디자인규칙.md
-4. 각기능별_기술문서.md / 앱파일구성.md
-5. 기획화면_v3.html (시각 참고용 — 코드·데이터 이식 금지)
+## Document priority (highest wins on conflict)
 
-## 절대 원칙 (위반 금지)
+1. `DB구성.md` (★ highest — do not change the schema without user approval)
+2. `API명세.md`
+3. `04_화면정의서.md` / `03_wireframe정의서.md` / `05_디자인규칙.md`
+4. `08_각기능별_기술문서.md` / `09_앱파일구성.md`
+5. `02_기획화면_v3.html` and the `02a`–`02e` planning HTML mockups (visual reference only — never port code/data from them)
 
-1. **localStorage·목업데이터·하드코딩 집계값 금지.** 모든 데이터는 PostgreSQL→API→화면.
-2. **DB 스키마·API 계약 확정 후 화면 개발.** 스키마 변경은 마이그레이션+문서 갱신 동반.
-3. **엑셀 Import는 DB 저장까지, Export는 DB 조회로.** (SheetJS)
-4. 모든 화면에 액션바(저장/Import/Export). **Import 존은 데이터 테이블 바로 위 배치.**
-5. **레이아웃 7규칙**(디자인규칙.md) 전 화면 적용. 색은 CSS 변수만(테마 3종 전환).
-6. **수식 셀 방어**: 매출액·영업이익은 lib/calc.ts에서 항상 재계산 검증(캐시값 없거나 1% 이상 차이 시 재계산값).
-7. **upsert 키 = (companyId, orderId).** 재Import 멱등성 유지.
-8. companyId=1 고정이지만 모든 쿼리에 companyId 조건 포함(멀티테넌트 대비).
+Numbered docs `10_CLAUDE.md`, `14_CLAUDE.md`, `15_SUBCLAUDE.md`, `16_AGENTS.md`, `18_FinalInstruction.md`,
+`19_BuildPlan_qcost.md` are earlier planning drafts superseded by this file and `17_README_Setup.md`.
 
-## 인증·권한 (Phase 11 반영, 위반 금지)
+## Commands
 
-- **실세션 인증만.** NextAuth Credentials + bcrypt. 보호 API는 `getSession()`→`requireRole(min)`. 미인증=환경 무관 **401**. `x-qcost-debug-role` 등 개발용 역할 우회 헤더·고정세션 폴백 **재도입 금지**(제거됨, grep 0).
-- **RBAC.** ADMIN>MANAGER>EDITOR>VIEWER. rates 기밀=MANAGER+ 조회·ADMIN 쓰기·lookup EDITOR 값만. EDITOR cost 쓰기는 세션 deptId 일치만(타 부서 403). 타 테넌트 id는 404.
-- **최초 비밀번호 변경 게이팅.** `mustChangePassword=true` 사용자는 보호 API **403 `PASSWORD_CHANGE_REQUIRED`**(예외 `/api/auth/*`·`/api/users/me/password`).
-- **비밀번호 취급.** bcrypt 해시만 저장. password/해시/임시비번을 API 응답·로그·AuditLog diff·테스트 스냅샷에 노출 금지(users API `password: true` 금지).
-- **초기 ADMIN.** seed 하드코딩 금지 → `scripts/bootstrap-admin.mjs`(1회성, 활성 ADMIN 존재 시 거부, 비밀번호 미출력).
-- **검증.** 인증·권한은 실로그인 세션(`scripts/_authHelper.mjs`)으로만 검증.
+All commands run from `kpimanagement/`.
 
-## 품질 규칙
-
-- TDD: __tests__의 실측 검증(1,033행 / $4,268,483 / $1,037,201)을 먼저 작성 후 구현
-- 모든 파일 상단 20줄 헤더 주석: 역할 / 연결(어느 API·DB·화면과) / ✅할것 / ⛔말것 / 최근변경
-- 공용 컴포넌트 재사용(DataTable, ImportZone, KpiCard, ChartCard), grep 친화적 명명
-- 반응형 3단(1280/768), 테이블 컬럼 드래그 리사이즈 70~130%
-- 단계 완료마다 GitHub 커밋(메시지: `feat: F1 엑셀 Import upsert 구현` 형식)
-- 프로젝트맵.md에 화면→API→DB 연결을 개발하며 갱신
-
-## 개발 순서
-
-1. `prisma/schema.prisma` + 마이그레이션 + seed → 2. lib(calc/excel/agg) + 테스트
-3. API 라우트(테스트 통과) → 4. 레이아웃 프레임(Topbar/Sidebar/ActionBar/테마)
-5. 화면1 대시보드 → 6. Import 매핑 모달(F1) → 7. 화면2 데이터 관리 + Export
-8. 화면4·5 골격 → 9. 전체 검증(§TDD 실측치) + README_실행방법.md + AGENT.md + 커밋
-10. 인증·RBAC(NextAuth·requireRole·mustChange 게이팅) + 초기 ADMIN 부트스트랩 → 실세션 검증
-
-## 보조 도구 타이밍
-
-- 새 기능 시작 전: Superpowers(/superpowers:brainstorm → write-plan)
-- 1차 개발 후·새 화면 추가 전: Understand-Anything(/understand → dashboard)
-
----
-
-# 최종 지시문 (Claude Code에 처음 붙여넣는 문장)
-
+```bash
+npm run dev              # start dev server on :40000
+npm run build             # production build
+npm test                  # vitest run (unit tests, tests/*.test.ts)
+npm run test:watch        # vitest watch mode
+npx vitest run tests/formulas.test.ts   # run a single test file
+npm run db:migrate        # prisma migrate dev
+npm run db:seed           # seed standard 34 Q-cost codes (no dummy data)
+npm run db:studio         # prisma studio
 ```
-이 폴더의 CLAUDE.md와 docs(DB구성/API명세/화면정의서/wireframe정의서/디자인규칙/
-각기능별_기술문서/앱파일구성)를 모두 읽고, CLAUDE.md의 "개발 순서" 1번부터 시작해줘.
-각 단계 완료 시 테스트 결과와 함께 보고하고 커밋해줘.
-data/ 폴더의 SS_Y2021.xlsx, SS_Y2022.xlsx로 Import를 검증해줘.
+
+**Never run more than one `next dev` instance against this folder** — `.next` collisions cause `ChunkLoadError`.
+If verifying with a second server (e.g. `NEXTAUTH_URL=http://localhost:3111 next dev -p 3111` for
+`scripts/verify-*.mjs`), shut it down afterward.
+
+Initial admin bootstrap (one-time, refuses if an active ADMIN already exists):
+```bash
+BOOTSTRAP_ADMIN_EMAIL=... BOOTSTRAP_ADMIN_PASSWORD='<12+ chars>' BOOTSTRAP_ADMIN_NAME='...' \
+  node --env-file=.env scripts/bootstrap-admin.mjs   # add --dry-run to check without creating
 ```
+
+Functional/auth verification scripts (require a running dev server + real login sessions via
+`scripts/_authHelper.mjs`; test accounts are cleaned up in `finally`):
+`scripts/verify-functional.mjs` (business features), `scripts/verify-phase11a/b/c.mjs` (auth/user/RBAC/tenant).
+
+See `17_README_Setup.md` for full environment setup (`.env` from `.env.example`, Postgres, NEXTAUTH_SECRET) and
+the error-symptom troubleshooting table.
+
+## Architecture
+
+**Stack**: Next.js 15 (App Router) + React 19, Prisma 6 + PostgreSQL, NextAuth (Credentials + bcrypt), Zod,
+Tailwind 4, Chart.js, SheetJS (`xlsx`) for import/export. Tests: Vitest, `tests/*.test.ts` (node environment,
+`@` aliases to repo root). `_legacy/` is a superseded pre-rewrite tree — excluded from tests and not maintained.
+
+**Route groups**: `app/(auth)` (login, change-password, no sidebar) and `app/(main)` (all authenticated screens:
+home, cost, sales, dept, paf, trend, report, rate, code, org, user, close), each backed by `app/api/<resource>/route.ts`
+(+ `[id]/route.ts`, `import/route.ts`, `export/route.ts` where relevant) and a matching `components/<domain>/*Screen.tsx`.
+
+**Layered request flow** — every protected route follows this chain; new routes should match it:
+1. `lib/session.ts` → `getSession()` reads the real NextAuth session, re-fetches the authoritative user row from
+   the DB on every request (so role/active/dept changes apply immediately), and throws 401 if unauthenticated.
+2. `requireRole(session, min)` — checks `mustChangePassword` first (403 `PASSWORD_CHANGE_REQUIRED`, except
+   `/api/auth/*` and `/api/users/me/password`), then role rank (`ADMIN > MANAGER > EDITOR > VIEWER`).
+3. `lib/db/tenant.ts` — `assertMonthOpen` (423 if the target `(plantId, yearMonth)` is closed),
+   `assertDeptWritable` (EDITOR may only write their own `deptId`), `assertPlantInOrg`/`assertDeptInOrg`
+   (cross-tenant ids come back 404, never revealing existence), `audit()` (writes `AuditLog` inside the same
+   transaction as the mutating write).
+4. Handlers are wrapped in `lib/http.ts`'s `handle()`, which maps thrown `HttpError`/`ZodError` to the standard
+   envelope `{ ok, data | error: { code, message, fields } }` — never assemble `NextResponse.json` by hand in a route.
+
+Every query and mutation must be scoped by `orgId` (multi-tenant, `companyId`/`orgId` is fixed to one org today but
+all code must behave as if there were more). `lib/errors.ts` defines the closed set of `ErrorCode`s / HTTP statuses
+(`VALIDATION` 400, `UNAUTHORIZED` 401, `FORBIDDEN`/`PASSWORD_CHANGE_REQUIRED` 403, `NOT_FOUND` 404, `CONFLICT` 409,
+`MONTH_LOCKED` 423, `IMPORT_REJECTED` 422, `INTERNAL` 500) — don't invent new codes/statuses outside this table.
+
+**Data model** (`prisma/schema.prisma`, 11 tables): `Organization` → `Plant`/`Department`/`User`/`QcostCode` →
+`CostEntry` (the core ledger, one row per Excel line, `B~S` columns 1:1) / `MonthlySales` / `AnnualTarget` /
+`RateItem` (confidential rate table) / `MonthClose` (lock per plant+month) / `AuditLog`.
+**Computed values are never persisted**: labor cost (`hours × headcount × rate`), row/category totals, cumulative
+sums, and KPI ratios are always derived at GET time by `lib/calc/formulas.ts` (the one and only calculation engine —
+pure functions, no DB/Next imports, amounts in 천원/thousand-KRW) and `lib/calc/agg.ts`. Never duplicate a formula
+elsewhere or cache a computed number in a column.
+
+**Excel import/export**: `lib/excel.ts` is the sole v7-format parser (pure, no DB access) — 6 department sheets →
+`CostEntry`, `매출_입력` sheet → `MonthlySales`, `체계` sheet → `QcostCode` reference. It derives `yearMonth` from
+the occurrence date, rejects rows whose category (col E) disagrees with the code's category, skips blank template
+rows, and verifies (never trusts) any computed columns in the sheet. `app/api/*/import/route.ts` resolves
+dept/code names to DB ids via `lib/import/costImport.ts`, then makes re-import idempotent by **deleting all
+existing `CostEntry` rows for `(orgId, plantId, yearMonth)` and recreating them** inside one transaction (not a
+per-row upsert) — see `app/api/cost-entries/import/route.ts`. `app/api/*/export/route.ts` streams from
+`lib/export/*.ts` + `lib/export/stream.ts`.
+
+**RBAC specifics** beyond the role hierarchy: `RateItem` (rates) is confidential — MANAGER+ can read, only ADMIN
+can write, EDITOR can read only the `lookup` values needed for entry. EDITOR write access to `CostEntry` is
+restricted to their own `deptId` (403 otherwise). There is no self-signup — accounts are created by ADMIN via the
+`user` screen, which shows a one-time temporary password; `mustChangePassword` forces `/change-password` before
+any other protected route works.
+
+## Conventions
+
+- Every `lib/**` and route file carries a ~6-line header comment: role, what it connects to (API/DB/screen),
+  ✅ do / ⛔ don't, and last-change note. Follow this pattern in new files.
+- Reuse the shared components in `components/common/` and `components/frame/` (ActionBar, DataTable-style tables,
+  ImportZone/ImportModal, KpiCard, ChartCard) rather than rebuilding screen chrome per feature.
+- No `localStorage`, mock arrays, or hardcoded aggregate values anywhere — all data is Postgres → API → screen.
+- Colors are CSS variables only (3-theme switch via `lib/theme.ts` / `ThemeSwitch.tsx`), never literal hex in components.
+- Commit after each completed step with `feat:`/`fix:` style messages (see `17_README_Setup.md` §11).

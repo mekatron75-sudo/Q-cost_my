@@ -4,7 +4,8 @@
  * 연결: components/frame/ThemeSwitch(THEME_COOKIE 기록) / app/(main)/layout.tsx(AppFrame) / lib/theme.ts
  * ✅할것: 테마는 쿠키에서만 SSR 결정(기본 spay-dark), body 스크롤 금지(.app-main 내부 스크롤)
  * ⛔말것: localStorage 테마 저장 금지, 여기서 DB 조회 금지(프레임은 (main)/layout.tsx가 담당)
- * 최근변경: 2026-07-15 Phase 3 — 중립 셸에서 테마 쿠키 SSR + Pretendard 적용
+ * 최근변경: 2026-08-24 <html>에 suppressHydrationWarning 추가 — 브라우저 확장(비번관리자 등)이 hydration 전 <html>에 속성을 주입해 발생하는
+ *           오탐 hydration mismatch 경고 억제(React 공식 권장 대응). 실제 데이터/로직 버그는 여전히 감지됨(이 태그 1단계에만 국한)
  */
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -23,7 +24,7 @@ export default async function RootLayout({
   const theme = isThemeName(cookieTheme) ? cookieTheme : DEFAULT_THEME;
 
   return (
-    <html lang="ko" data-theme={theme}>
+    <html lang="ko" data-theme={theme} suppressHydrationWarning>
       <head>
         <link
           rel="stylesheet"

@@ -60,6 +60,7 @@ describe("buildCostWorkbook 왕복", () => {
     occurredOn: new Date(Date.UTC(2026, 5, 9)), yearMonth: "2026-06", detail: "d",
     hours: 2, headcount: 3, rate: 4, materialCost: 10, outsourceCost: 0, travelCost: 5,
     feeCost: 0, disposalCost: 0, etcCost: 1, writerName: null,
+    productGroupId: null, pafProblemId: null, pafAreaId: null, pafFailureId: null,
     code: { code: "P1", name: "예방", category: "P" }, dept: { name: "품질" },
   };
 
@@ -94,6 +95,7 @@ d(`Export 왕복 실측 [${xlsx ?? "skip"}]`, () => {
         hours: e.hours, headcount: e.headcount, rate: e.rate,
         materialCost: e.materialCost, outsourceCost: e.outsourceCost, travelCost: e.travelCost,
         feeCost: e.feeCost, disposalCost: e.disposalCost, etcCost: e.etcCost, writerName: e.writerName,
+        productGroupId: null, pafProblemId: null, pafAreaId: null, pafFailureId: null,
         code: { code: e.code, name: e.code, category: e.category }, dept: { name: e.deptName },
       }),
     );

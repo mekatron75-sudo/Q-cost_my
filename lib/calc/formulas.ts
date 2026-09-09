@@ -1,10 +1,10 @@
 /**
  * lib/calc/formulas.ts
- * 역할: Q-cost 계산 엔진(정본) — 인건비·건합계·분류합·비율·목표금액·누적매출·전월대비·KPI 3종. DB구성 §3 + PRD §4.
+ * 역할: Q-cost 계산 엔진(정본) — 인건비·건합계·분류합·비율·목표금액·누적매출·전월대비·KPI 4종. DB구성 §3 + PRD §4.
  * 연결: /api/dashboard·trend·analytics·report(GET 계산), /api/cost-entries(행별 laborCost·total), lib/calc/agg.ts
  * ✅할것: 계산은 오직 여기서. 단위는 전부 천원(number). null 입력 방어. 반올림은 표시층(format.ts)에서만.
  * ⛔말것: 계산 결과를 DB에 저장 금지. 여기서 DB·Prisma 접근 금지(순수 함수). 목업 상수 금지.
- * 최근변경: 2026-07-15 Phase 2a 최초 작성 — DASHBOARD 실측 골든값으로 TDD 검증.
+ * 최근변경: 2026-08-24 KPI에 conformanceRatio(매출 대비 예방/평가 비용 비율 = (A+P)/목표매출×100) 추가
  */
 
 export type Category = "A" | "P" | "IF" | "EF";
@@ -129,6 +129,12 @@ export function failureRatioPct(ifCum: number, efCum: number, denomSales: number
   return ((ifCum + efCum) / denomSales) * 100;
 }
 
+/** 매출 대비 예방/평가 비용 비율(%) = (A누적 + P누적) ÷ 분모 × 100. */
+export function conformanceRatioPct(aCum: number, pCum: number, denomSales: number): number {
+  if (denomSales === 0) return 0;
+  return ((aCum + pCum) / denomSales) * 100;
+}
+
 /** 매출 대비 총품질비용 비율(%) = 총Q-cost누적 ÷ 분모 × 100. */
 export function totalQcostRatioPct(totalCum: number, denomSales: number): number {
   if (denomSales === 0) return 0;
@@ -143,15 +149,17 @@ export function achievementPct(actualRatioPct: number, targetRatioPct: number): 
 
 export interface Kpi {
   failureRatio: number;
+  conformanceRatio: number;
   totalRatio: number;
   achievement: number;
 }
 
-/** KPI 3종 일괄 계산. cum=누적 분류합, denomSales=목표 누적매출, r=목표 비율. */
+/** KPI 일괄 계산. cum=누적 분류합, denomSales=목표 누적매출, r=목표 비율. */
 export function computeKpi(cum: CategorySums, denomSales: number, r: TargetRatios): Kpi {
   const totalRatio = totalQcostRatioPct(cum.total, denomSales);
   return {
     failureRatio: failureRatioPct(cum.IF, cum.EF, denomSales),
+    conformanceRatio: conformanceRatioPct(cum.A, cum.P, denomSales),
     totalRatio,
     achievement: achievementPct(totalRatio, targetTotalRatioPct(r)),
   };

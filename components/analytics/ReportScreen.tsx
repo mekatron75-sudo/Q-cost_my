@@ -4,7 +4,8 @@
  * 연결: /api/report/monthly(+/export) / lib/ui/cat
  * ✅할것: 데이터는 서버 계산 API만, 월 선택, Export 서버 xlsx
  * ⛔말것: 계산 재구현 금지(표는 서버 값 그대로)
- * 최근변경: 2026-07-15 Phase 9 최초 작성
+ * 최근변경: 2026-08-24 상단 KPI 카드(금월Q-cost/전월/실패비용비율/총품질비용비율/목표달성률) 소수점 자리수를 HomeDashboard와 동일하게 통일
+ *           (금액 소수1자리, failureRatio 소수2자리, totalRatio·achievement 소수1자리) — 분류별 요약 표는 변경 없음
  */
 "use client";
 
@@ -22,6 +23,7 @@ interface Dash {
 interface Top { occurredOn: string; deptName: string; category: string; code: string; codeName: string; detail: string; total: number }
 interface Report { dashboard: Dash; top: Top[]; momCompare: { prevYearMonth: string | null; prevTotal: number | null; currentTotal: number; momPercent: number | null } }
 const fmt = (n: number | null) => (n === null || n === undefined ? "-" : n.toLocaleString("ko-KR", { maximumFractionDigits: 3 }));
+const fmtKw1 = (n: number | null | undefined) => (n ?? 0).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export default function ReportScreen({ plantId }: { plantId: string }) {
   const [yearMonth, setYearMonth] = useState("2026-06");
@@ -51,11 +53,11 @@ export default function ReportScreen({ plantId }: { plantId: string }) {
         {d && rep && (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 12 }}>
-              <Mini l={`금월(${yearMonth}) Q-cost`} v={fmt(d.month.total)} u="천원" />
-              <Mini l="전월대비" v={rep.momCompare.momPercent === null ? "-" : `${rep.momCompare.momPercent.toFixed(1)}%`} s={rep.momCompare.prevYearMonth ? `전월 ${fmt(rep.momCompare.prevTotal)}천원` : "전월 없음"} />
-              <Mini l="실패비용 비율" v={`${d.kpi.failureRatio.toFixed(4)}%`} tone={FAIL} />
-              <Mini l="총품질비용 비율" v={`${d.kpi.totalRatio.toFixed(4)}%`} tone={AMBER} />
-              <Mini l="목표 달성률" v={`${d.kpi.achievement}%`} tone={OK} />
+              <Mini l={`금월(${yearMonth}) Q-cost`} v={fmtKw1(d.month.total)} u="천원" />
+              <Mini l="전월대비" v={rep.momCompare.momPercent === null ? "-" : `${rep.momCompare.momPercent.toFixed(1)}%`} s={rep.momCompare.prevYearMonth ? `전월 ${fmtKw1(rep.momCompare.prevTotal)}천원` : "전월 없음"} />
+              <Mini l="실패비용 비율" v={`${d.kpi.failureRatio.toFixed(2)}%`} s="(내부실패+외부실패)" tone={FAIL} />
+              <Mini l="총품질비용 비율" v={`${d.kpi.totalRatio.toFixed(1)}%`} tone={AMBER} />
+              <Mini l="목표 달성률" v={`${d.kpi.achievement.toFixed(1)}%`} tone={OK} />
             </div>
 
             <div className="card" style={{ padding: "13px 15px", marginBottom: 12 }}>

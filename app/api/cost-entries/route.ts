@@ -4,7 +4,7 @@
  * 연결: lib/session·db/tenant(가드·감사) / zod/costEntry(검증) / serialize/costEntry(계산·직렬화) / lib/http(envelope)
  * ✅할것: 모든 쿼리에 orgId 조건, 계산은 formulas만, 쓰기 전 마감(423)·부서(403)·역할 가드, 생성은 트랜잭션+AuditLog
  * ⛔말것: laborCost·total DB 저장 금지, orgId를 바디에서 신뢰 금지(세션 주입), 계산필드 수신 시 400
- * 최근변경: 2026-07-15 Phase 4a 최초 작성
+ * 최근변경: 2026-08-24 대시보드 확장 Phase B — productGroupId·pafProblemId/AreaId/FailureId(선택) 생성 시 저장
  */
 import { handle, ok } from "@/lib/http";
 import { ValidationError } from "@/lib/errors";
@@ -107,6 +107,10 @@ export const POST = handle(async (req) => {
         feeCost: body.feeCost,
         disposalCost: body.disposalCost,
         etcCost: body.etcCost,
+        productGroupId: body.productGroupId ?? null,
+        pafProblemId: body.pafProblemId ?? null,
+        pafAreaId: body.pafAreaId ?? null,
+        pafFailureId: body.pafFailureId ?? null,
         createdBy: session.userId,
       },
       select: COST_ENTRY_SELECT,

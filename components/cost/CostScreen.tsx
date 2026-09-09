@@ -1,10 +1,10 @@
 /**
  * components/cost/CostScreen.tsx  — 화면 cost(품질비용 입력) 인라인 편집 그리드 + Import
  * 역할: 월별 원장 조회/신규추가/인라인수정/삭제(POST·PATCH·DELETE) + ImportZone→모달. 인건비·합계는 계산열(표시)
- * 연결: /api/cost-entries(GET·POST)·[id](PATCH·DELETE)·import / /api/departments·/api/codes(드롭다운) / lib/calc/formulas(표시 계산)
+ * 연결: /api/cost-entries(GET·POST)·[id](PATCH·DELETE)·import / /api/departments·/api/codes·/api/product-groups·/api/paf-structure-codes(드롭다운) / lib/calc/formulas(표시 계산)
  * ✅할것: 저장=신규 POST + 수정 PATCH 일괄→재조회, 필수 검증, 계산필드 전송 금지. 삭제는 권한(EDITOR 자부서)·마감월 사전 게이팅
  * ⛔말것: 인건비/합계 저장 금지(GET 계산), localStorage·목업 금지. 서버 가드(403/423) 우회 금지(화면은 사전 안내만)
- * 최근변경: 2026-07-16 행 삭제 권한·마감월 게이팅 + 상세 확인 메시지
+ * 최근변경: 2026-08-24 대시보드 확장 Phase B — 제품군·PAF 구조분류(문제/영역/고장) 선택 컬럼 4개 추가(전부 선택 입력)
  */
 "use client";
 
@@ -19,11 +19,14 @@ const RANK: Record<Role, number> = { VIEWER: 0, EDITOR: 1, MANAGER: 2, ADMIN: 3 
 
 interface Dept { id: string; name: string }
 interface Code { id: string; code: string; category: Category; name: string }
+interface ProductGroup { id: string; code: string; name: string }
+interface PafCode { id: string; dimension: "PROBLEM" | "AREA" | "FAILURE"; code: string; name: string }
 interface EditRow {
   key: string; id?: string; _new?: boolean; _dirty?: boolean;
   deptId: string; codeId: string; occurredOn: string; detail: string;
   hours: string; headcount: string; rate: string;
   materialCost: string; outsourceCost: string; travelCost: string; feeCost: string; disposalCost: string; etcCost: string;
+  productGroupId: string; pafProblemId: string; pafAreaId: string; pafFailureId: string;
 }
 
 const COST_KEYS = ["materialCost", "outsourceCost", "travelCost", "feeCost", "disposalCost", "etcCost"] as const;
@@ -47,6 +50,8 @@ export default function CostScreen({
 }) {
   const [depts, setDepts] = useState<Dept[]>([]);
   const [codes, setCodes] = useState<Code[]>([]);
+  const [productGroups, setProductGroups] = useState<ProductGroup[]>([]);
+  const [pafCodes, setPafCodes] = useState<PafCode[]>([]);
   const [rows, setRows] = useState<EditRow[]>([]);
   const [yearMonth, setYearMonth] = useState("2026-06");
   const [msg, setMsg] = useState<string | null>(null);
@@ -56,6 +61,9 @@ export default function CostScreen({
 
   const codeById = useMemo(() => new Map(codes.map((c) => [c.id, c])), [codes]);
   const deptById = useMemo(() => new Map(depts.map((d) => [d.id, d.name])), [depts]);
+  const problems = useMemo(() => pafCodes.filter((c) => c.dimension === "PROBLEM"), [pafCodes]);
+  const areas = useMemo(() => pafCodes.filter((c) => c.dimension === "AREA"), [pafCodes]);
+  const failures = useMemo(() => pafCodes.filter((c) => c.dimension === "FAILURE"), [pafCodes]);
   const isMonthClosed = closedMonths.includes(yearMonth);
 
   /** 저장된 행 삭제 가능 여부(권한 부서 스코프). MANAGER↑ 전체, EDITOR 자기부서만. */
@@ -86,8 +94,10 @@ export default function CostScreen({
     Promise.all([
       getJson<{ departments: Dept[] }>("/api/departments"),
       getJson<{ codes: Code[] }>("/api/codes"),
+      getJson<{ productGroups: ProductGroup[] }>("/api/product-groups"),
+      getJson<{ pafStructureCodes: PafCode[] }>("/api/paf-structure-codes"),
     ])
-      .then(([dp, cd]) => { setDepts(dp.departments); setCodes(cd.codes); })
+      .then(([dp, cd, pg, pf]) => { setDepts(dp.departments); setCodes(cd.codes); setProductGroups(pg.productGroups); setPafCodes(pf.pafStructureCodes); })
       .catch((e) => setErr(String(e)));
   }, []);
   useEffect(() => { loadEntries(); }, [loadEntries]);
@@ -105,6 +115,7 @@ export default function CostScreen({
         occurredOn: `${yearMonth}-01`, detail: "",
         hours: "", headcount: "", rate: "",
         materialCost: "", outsourceCost: "", travelCost: "", feeCost: "", disposalCost: "", etcCost: "",
+        productGroupId: "", pafProblemId: "", pafAreaId: "", pafFailureId: "",
       },
     ]);
   }
@@ -138,6 +149,8 @@ export default function CostScreen({
       hours: nOrNull(r.hours), headcount: nOrNull(r.headcount), rate: nOrNull(r.rate),
       materialCost: nCost(r.materialCost), outsourceCost: nCost(r.outsourceCost), travelCost: nCost(r.travelCost),
       feeCost: nCost(r.feeCost), disposalCost: nCost(r.disposalCost), etcCost: nCost(r.etcCost),
+      productGroupId: r.productGroupId || null, pafProblemId: r.pafProblemId || null,
+      pafAreaId: r.pafAreaId || null, pafFailureId: r.pafFailureId || null,
     };
   }
 
@@ -209,14 +222,14 @@ export default function CostScreen({
           <table className="tbl" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
             <thead>
               <tr>
-                {["", "발생일", "부서", "Code", "분류", "항목", "상세내용", "시간", "인원", "임률", "인건비", "자재", "외주", "출장", "수수료", "폐기", "기타", "합계"].map((h, i) => (
+                {["", "발생일", "부서", "Code", "분류", "항목", "상세내용", "시간", "인원", "임률", "인건비", "자재", "외주", "출장", "수수료", "폐기", "기타", "합계", "제품군", "P 문제", "A 영역", "F 고장"].map((h, i) => (
                   <th key={i} style={th}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
-                <tr><td colSpan={18} className="dim" style={{ padding: 16, textAlign: "center" }}>{yearMonth} 데이터가 없습니다. [＋ 행 추가] 또는 [Import]</td></tr>
+                <tr><td colSpan={22} className="dim" style={{ padding: 16, textAlign: "center" }}>{yearMonth} 데이터가 없습니다. [＋ 행 추가] 또는 [Import]</td></tr>
               ) : rows.map((r) => {
                 const code = codeById.get(r.codeId);
                 return (
@@ -255,6 +268,30 @@ export default function CostScreen({
                       <td key={k} style={td}><input style={inpN} value={r[k]} onChange={(e) => patch(r.key, k, e.target.value)} /></td>
                     ))}
                     <td style={{ ...td, ...calcCell, fontWeight: 700 }}>{fmt(rowTotal(r))}</td>
+                    <td style={td}>
+                      <select style={inp(110)} value={r.productGroupId} onChange={(e) => patch(r.key, "productGroupId", e.target.value)}>
+                        <option value="">-</option>
+                        {productGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      </select>
+                    </td>
+                    <td style={td}>
+                      <select style={inp(100)} value={r.pafProblemId} onChange={(e) => patch(r.key, "pafProblemId", e.target.value)}>
+                        <option value="">-</option>
+                        {problems.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </td>
+                    <td style={td}>
+                      <select style={inp(100)} value={r.pafAreaId} onChange={(e) => patch(r.key, "pafAreaId", e.target.value)}>
+                        <option value="">-</option>
+                        {areas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </td>
+                    <td style={td}>
+                      <select style={inp(100)} value={r.pafFailureId} onChange={(e) => patch(r.key, "pafFailureId", e.target.value)}>
+                        <option value="">-</option>
+                        {failures.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </td>
                   </tr>
                 );
               })}
@@ -279,7 +316,9 @@ interface ServerRow {
   id: string; deptId: string; codeId: string; occurredOn: string; detail: string;
   hours: number | null; headcount: number | null; rate: number | null;
   materialCost: number; outsourceCost: number; travelCost: number; feeCost: number; disposalCost: number; etcCost: number;
+  productGroupId: string | null; pafProblemId: string | null; pafAreaId: string | null; pafFailureId: string | null;
 }
+const idOrEmpty = (v: string | null): string => v ?? "";
 function toEdit(r: ServerRow): EditRow {
   return {
     key: newKey(), id: r.id,
@@ -287,6 +326,8 @@ function toEdit(r: ServerRow): EditRow {
     hours: s(r.hours), headcount: s(r.headcount), rate: s(r.rate),
     materialCost: s(r.materialCost), outsourceCost: s(r.outsourceCost), travelCost: s(r.travelCost),
     feeCost: s(r.feeCost), disposalCost: s(r.disposalCost), etcCost: s(r.etcCost),
+    productGroupId: idOrEmpty(r.productGroupId), pafProblemId: idOrEmpty(r.pafProblemId),
+    pafAreaId: idOrEmpty(r.pafAreaId), pafFailureId: idOrEmpty(r.pafFailureId),
   };
 }
 function rowTotal(r: EditRow): number {

@@ -4,7 +4,7 @@
  * 연결: /api/cost-entries/import·/api/sales/import·/api/codes(Import) (Phase 4~5) / 검증: tests/excel-v7.test.ts
  * ✅할것: 발생일 기준 yearMonth 파생, category=Code(F). 분류(E)↔Code 불일치 시 자동 우선 없이 반려(rejected). 빈 템플릿 행 SKIP, 계산값(L·S)은 검증만
  * ⛔말것: DB 접근 금지(순수 파싱). dept/code의 DB id 해석은 Import 라우트(Phase 4) 책임. 계산값 저장 금지.
- * 최근변경: 2026-07-15 Phase 2b 최초 작성 — 실측 픽스처로 검증.
+ * 최근변경: 2026-08-24 인식 가능한 시트가 하나도 없을 때(예: Export 결과물 재-Import 오사용) NO_RECOGNIZED_SHEET 경고 추가 — 조용한 0건 대신 원인 안내
  */
 import * as XLSX from "xlsx";
 import type { Category } from "@/lib/calc/formulas";
@@ -299,13 +299,23 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): WorkbookParse {
   const wb = XLSX.read(buf, { cellDates: true });
   const out: WorkbookParse = { entries: [], sales: [], codes: [], rates: [], warnings: [], rejected: [] };
 
+  let matched = false;
   for (const name of wb.SheetNames) {
     const ws = wb.Sheets[name];
-    if (name === "매출_입력") parseSales(ws, out);
-    else if (name === "체계(참조)") parseCodes(ws, out);
-    else if (name === "임률_단가표(참조)") parseRates(ws, out);
-    else if (DEPT_SHEET_RE.test(name)) parseCostSheet(ws, name, out);
+    if (name === "매출_입력") { parseSales(ws, out); matched = true; }
+    else if (name === "체계(참조)") { parseCodes(ws, out); matched = true; }
+    else if (name === "임률_단가표(참조)") { parseRates(ws, out); matched = true; }
+    else if (DEPT_SHEET_RE.test(name)) { parseCostSheet(ws, name, out); matched = true; }
     // DASHBOARD·월별추이·월별선택 → Import 안 함(계산·별도 처리)
+  }
+  // 시트 이름이 하나도 안 맞으면(예: 이 앱의 Export 결과물을 재-Import) 조용히 0건이 아니라 경고로 원인을 알린다
+  if (!matched) {
+    out.warnings.push({
+      sheet: wb.SheetNames.join(", ") || "(시트 없음)",
+      row: 0,
+      type: "NO_RECOGNIZED_SHEET",
+      message: "인식 가능한 시트가 없습니다. 부서_입력(예: 품질_입력)·매출_입력·체계(참조)·임률_단가표(참조) 형식의 v7 원본 양식 파일이 필요합니다. 이 앱에서 Export한 파일은 재-Import용이 아닙니다.",
+    });
   }
   return out;
 }
