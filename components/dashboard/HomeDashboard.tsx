@@ -6,7 +6,7 @@
  *       /api/tasks?top=5 · /api/cost-entries(원장 행 — 실패비용 TOP5·최근 이슈 TOP5 둘 다 이 원장을 IF/EF만 걸러 같은 표를 금액순/발생일순으로만 다르게 정렬) / lib/calc는 서버에서만 계산
  * ✅할것: 모든 수치는 API에서(계산값 재구현 금지 — TOP5/표는 서버가 준 row.total 정렬·그룹핑만), 도넛 클릭→분류/부서 드릴다운(재클릭 해제)
  * ⛔말것: KPI·비율 공식 클라이언트 재구현 금지, localStorage·목업·하드코딩 집계 금지
- * 최근변경: 2026-12-03 상세 비용 내역 발생일 최신순 정렬, 실패비용/최근이슈 TOP5 표 고정열 nowrap·상세내용만 말줄임, Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
+ * 최근변경: 2026-12-03 월별추이 실패비중 선을 --text 점선으로(외부실패 막대와 색 구분), 상세 비용 내역 발생일 최신순 정렬, 실패비용/최근이슈 TOP5 표 고정열 nowrap·상세내용만 말줄임, Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
  */
 "use client";
 
@@ -323,7 +323,10 @@ function TrendChart({ trend, tick, height }: { trend: TrendRow[]; tick: number; 
         labels,
         datasets: [
           ...CAT.map((c) => ({ label: CAT_LABEL[c], data: trend.map((t) => t[c]), backgroundColor: CAT_COLOR[c], stack: "s", yAxisID: "y", borderRadius: 2, barPercentage: 0.55, categoryPercentage: 0.65 })),
-          { type: "line" as const, label: "실패비중 %", data: failLine, borderColor: cssVar("--danger"), backgroundColor: cssVar("--danger"), yAxisID: "y1", tension: 0.3, pointRadius: 2 },
+          // 실패비중 선 — 외부실패(빨강) 막대와 구분되도록 테마 글자색(--text)+점선+테두리 점. monotone=100% 초과/0% 미만 곡선 과장 방지
+          { type: "line" as const, label: "실패비중 %", data: failLine, borderColor: cssVar("--text"), backgroundColor: cssVar("--text"),
+            borderWidth: 2, borderDash: [6, 4], pointRadius: 3.5, pointHoverRadius: 5, pointBorderColor: cssVar("--surface"), pointBorderWidth: 1.5,
+            yAxisID: "y1", cubicInterpolationMode: "monotone" as const, order: -1 },
         ],
       },
       options: {
@@ -339,8 +342,8 @@ function TrendChart({ trend, tick, height }: { trend: TrendRow[]; tick: number; 
           y1: {
             position: "right",
             min: 0, max: 100,
-            title: { display: true, text: "%", color: cssVar("--danger"), font: { size: 10.5 } },
-            ticks: { color: cssVar("--danger"), stepSize: 20, callback: (v) => `${v}%` }, grid: { drawOnChartArea: false },
+            title: { display: true, text: "실패비중(%)", color: cssVar("--text"), font: { size: 10.5 } },
+            ticks: { color: cssVar("--text"), stepSize: 20, callback: (v) => `${v}%` }, grid: { drawOnChartArea: false },
           },
         },
       },
