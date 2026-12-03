@@ -55,6 +55,16 @@ describe("파서 규칙 — 합성 워크북", () => {
     expect(p.rejected[0].row).toBe(6);
   });
 
+  it("템플릿 기본 끝(54행) 아래로 추가된 행(55행~)도 누락 없이 집계", () => {
+    // 데이터 5행~57행 = 53행. 54행까지만 읽으면 마지막 3행이 무경고 누락됨(2026-11 실데이터 회귀)
+    const rows = Array.from({ length: 53 }, (_, i) =>
+      row({ date: new Date(Date.UTC(2026, 10, 15)), label: "내부실패", code: "IF5", detail: `r${i + 5}`, travel: 1 }));
+    const p = parseWorkbook(makeDeptWorkbook(rows));
+    expect(p.rejected).toHaveLength(0);
+    expect(p.entries).toHaveLength(53);
+    expect(p.entries.map((e) => e.detail)).toContain("r57");
+  });
+
   it("발생일 없음 + 금액 없음 → 빈 템플릿 SKIP(반려 아님)", () => {
     const buf = makeDeptWorkbook([
       row({ code: "", label: "" }), // 완전 빈 행(발생일·금액·코드 없음)

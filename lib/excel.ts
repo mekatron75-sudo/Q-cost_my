@@ -4,7 +4,7 @@
  * 연결: /api/cost-entries/import·/api/sales/import·/api/codes(Import) (Phase 4~5) / 검증: tests/excel-v7.test.ts
  * ✅할것: 발생일 기준 yearMonth 파생, category=Code(F). 분류(E)↔Code 불일치 시 자동 우선 없이 반려(rejected). 빈 템플릿 행 SKIP, 계산값(L·S)은 검증만
  * ⛔말것: DB 접근 금지(순수 파싱). dept/code의 DB id 해석은 Import 라우트(Phase 4) 책임. 계산값 저장 금지.
- * 최근변경: 2026-08-24 인식 가능한 시트가 하나도 없을 때(예: Export 결과물 재-Import 오사용) NO_RECOGNIZED_SHEET 경고 추가 — 조용한 0건 대신 원인 안내
+ * 최근변경: 2026-12-03 부서시트 데이터 행을 고정 54행이 아닌 시트 사용범위 끝까지 읽음(55행 이후 입력분 무경고 누락 수정)
  */
 import * as XLSX from "xlsx";
 import type { Category } from "@/lib/calc/formulas";
@@ -152,6 +152,7 @@ const CYCLE_MAP: Record<string, Cycle> = { 월: "MONTHLY", 반기: "HALF", 건: 
 // ── 부서_입력 6시트 → CostEntry ──────────────────────────────
 const DEPT_SHEET_RE = /_입력$/;
 const DATA_START = 5;
+/** v7 템플릿 기본 끝 행 — 실제로는 시트 사용범위(!ref) 끝 행까지 읽는다(템플릿 아래로 추가된 행 누락 방지) */
 const DATA_END = 54;
 
 function parseCostSheet(
@@ -162,7 +163,8 @@ function parseCostSheet(
   const writerName = str(cell(ws, "F", 2)) || null;
   const deptFromSheet = sheet.replace(DEPT_SHEET_RE, ""); // "품질_입력" → "품질"
 
-  for (let r = DATA_START; r <= DATA_END; r++) {
+  const lastRow = ws["!ref"] ? Math.max(DATA_END, XLSX.utils.decode_range(ws["!ref"]).e.r + 1) : DATA_END;
+  for (let r = DATA_START; r <= lastRow; r++) {
     const dateRaw = cell(ws, "C", r);
     const occurredOn = toDate(dateRaw);
     const material = cost(cell(ws, "M", r));
