@@ -6,7 +6,7 @@
  *       /api/tasks?top=5 · /api/cost-entries(원장 행 — 실패비용 TOP5·최근 이슈 TOP5 둘 다 이 원장을 IF/EF만 걸러 같은 표를 금액순/발생일순으로만 다르게 정렬) / lib/calc는 서버에서만 계산
  * ✅할것: 모든 수치는 API에서(계산값 재구현 금지 — TOP5/표는 서버가 준 row.total 정렬·그룹핑만), 도넛 클릭→분류/부서 드릴다운(재클릭 해제)
  * ⛔말것: KPI·비율 공식 클라이언트 재구현 금지, localStorage·목업·하드코딩 집계 금지
- * 최근변경: 2026-08-24 "최근 이슈 TOP5"를 Issue 테이블 기반에서 "실패비용 TOP5"와 동일한 IF/EF CostEntry 표(발생일 최신순, 순위→순번)로 교체 — Issue 관리 자체는 별도 /issue 화면에서 계속 사용
+ * 최근변경: 2026-12-03 Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
  */
 "use client";
 
@@ -370,21 +370,22 @@ function CategoryCompositionDonut({ sums, tick, height, activeIndex, onSlice }: 
   const failureRatio = (sums.ratio?.IF ?? 0) + (sums.ratio?.EF ?? 0);
 
   return (
-    <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-      <div style={{ position: "relative", width: height, height, flex: "0 0 auto", cursor: "pointer" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 16, alignItems: "center" }}>
+      <div style={{ position: "relative", width: height, maxWidth: "100%", height, flex: "0 1 auto", cursor: "pointer" }}>
         <canvas ref={ref} />
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
           <div style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{fmtKw1(sums.total)}</div>
           <div className="dim" style={{ fontSize: 10.5 }}>천원</div>
         </div>
       </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
+      {/* 범례 최소 폭 확보 — 카드가 좁으면 도넛 아래로 줄바꿈(글자 세로 끊김 방지) */}
+      <div style={{ flex: "1 1 180px", minWidth: 180 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
           {CAT.map((c, i) => (
             <li key={c} onClick={() => onSlice(i)}
               style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, cursor: "pointer", opacity: activeIndex === -1 || activeIndex === i ? 1 : 0.45 }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: CAT_COLOR[c], flex: "0 0 auto" }} />
-              <span style={{ flex: 1 }}>{CAT_LABEL[c]}</span>
+              <span style={{ flex: 1, whiteSpace: "nowrap" }}>{CAT_LABEL[c]}</span>
               <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{fmtKw1(sums[c])}</span>
               <span className="dim" style={{ fontSize: 11, width: 46, textAlign: "right" }}>({(sums.ratio?.[c] ?? 0).toFixed(1)}%)</span>
             </li>
