@@ -6,7 +6,7 @@
  *       /api/tasks?top=5 · /api/cost-entries(원장 행 — 실패비용 TOP5·최근 이슈 TOP5 둘 다 이 원장을 IF/EF만 걸러 같은 표를 금액순/발생일순으로만 다르게 정렬) / lib/calc는 서버에서만 계산
  * ✅할것: 모든 수치는 API에서(계산값 재구현 금지 — TOP5/표는 서버가 준 row.total 정렬·그룹핑만), 도넛 클릭→분류/부서 드릴다운(재클릭 해제)
  * ⛔말것: KPI·비율 공식 클라이언트 재구현 금지, localStorage·목업·하드코딩 집계 금지
- * 최근변경: 2026-12-03 Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
+ * 최근변경: 2026-12-03 실패비용/최근이슈 TOP5 표 고정열 nowrap·상세내용만 말줄임, Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
  */
 "use client";
 
@@ -450,7 +450,7 @@ function FailureTop5Table({ rows, rankLabel = "순위" }: { rows: EntryRow[]; ra
         <thead>
           <tr>
             {[rankLabel, "발생일", "부서", "Code", "상세내용", "금액(천원)"].map((h) => (
-              <th key={h} style={{ ...miniTh, textAlign: h === "금액(천원)" ? "right" : "left" }}>{h}</th>
+              <th key={h} style={{ ...miniTh, whiteSpace: "nowrap", textAlign: h === "금액(천원)" ? "right" : "left" }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -459,12 +459,13 @@ function FailureTop5Table({ rows, rankLabel = "순위" }: { rows: EntryRow[]; ra
             <tr><td colSpan={6} className="dim" style={{ padding: 12, textAlign: "center" }}>데이터가 없습니다</td></tr>
           ) : rows.map((r, i) => (
             <tr key={r.id}>
-              <td style={miniTd}>{i + 1}</td>
-              <td style={miniTd}>{r.occurredOn}</td>
-              <td style={miniTd}>{r.deptName}</td>
-              <td style={miniTd}>{r.code}</td>
-              <td style={{ ...miniTd, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.detail}</td>
-              <td style={{ ...miniTd, textAlign: "right" }}>{fmtKw1(r.total)}</td>
+              {/* 고정 열은 줄바꿈 금지(글자 세로 끊김 방지), 상세내용만 남는 폭을 차지하고 말줄임(전체 문구는 툴팁) */}
+              <td style={{ ...miniTd, whiteSpace: "nowrap" }}>{i + 1}</td>
+              <td style={{ ...miniTd, whiteSpace: "nowrap" }}>{r.occurredOn}</td>
+              <td style={{ ...miniTd, whiteSpace: "nowrap" }}>{r.deptName}</td>
+              <td style={{ ...miniTd, whiteSpace: "nowrap" }}>{r.code}</td>
+              <td title={r.detail ?? ""} style={{ ...miniTd, width: "100%", maxWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.detail}</td>
+              <td style={{ ...miniTd, textAlign: "right", whiteSpace: "nowrap" }}>{fmtKw1(r.total)}</td>
             </tr>
           ))}
         </tbody>
