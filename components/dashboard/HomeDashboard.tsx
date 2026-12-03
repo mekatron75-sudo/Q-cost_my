@@ -6,7 +6,7 @@
  *       /api/tasks?top=5 · /api/cost-entries(원장 행 — 실패비용 TOP5·최근 이슈 TOP5 둘 다 이 원장을 IF/EF만 걸러 같은 표를 금액순/발생일순으로만 다르게 정렬) / lib/calc는 서버에서만 계산
  * ✅할것: 모든 수치는 API에서(계산값 재구현 금지 — TOP5/표는 서버가 준 row.total 정렬·그룹핑만), 도넛 클릭→분류/부서 드릴다운(재클릭 해제)
  * ⛔말것: KPI·비율 공식 클라이언트 재구현 금지, localStorage·목업·하드코딩 집계 금지
- * 최근변경: 2026-12-03 실패비용/최근이슈 TOP5 표 고정열 nowrap·상세내용만 말줄임, Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
+ * 최근변경: 2026-12-03 상세 비용 내역 발생일 최신순 정렬, 실패비용/최근이슈 TOP5 표 고정열 nowrap·상세내용만 말줄임, Q-cost 구성비 범례 최소폭(180px)+줄바꿈 — 좁은 카드에서 범례 글자 세로 끊김 수정 (이전: 2026-08-24 최근 이슈 TOP5를 IF/EF CostEntry 표로 교체)
  */
 "use client";
 
@@ -121,8 +121,10 @@ export default function HomeDashboard() {
     () => (allRows ? cumulativeRows(allRows, year, refMonthNum) : []),
     [allRows, year, refMonthNum],
   );
+  // 상세표 — 발생일 최신순(같은 날짜는 API 순서 유지: 안정 정렬)
   const filtered = useMemo(
-    () => applyFilters(cumRows, { dept: fDept, category: fCat, code: fCode, search }),
+    () => applyFilters(cumRows, { dept: fDept, category: fCat, code: fCode, search })
+      .sort((a, b) => b.occurredOn.localeCompare(a.occurredOn)),
     [cumRows, fDept, fCat, fCode, search],
   );
 
